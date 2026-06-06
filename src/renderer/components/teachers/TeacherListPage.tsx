@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Search, GraduationCap, Edit2, Trash2, Eye } from 'lucide-react';
 import type { Teacher } from '../../types';
+import { useAuthStore } from '../../stores/useAuthStore';
+import { authService } from '../../services/authService';
 
 const TeacherListPage: React.FC = () => {
   const [teachers, setTeachers] = useState<Teacher[]>([]);
@@ -9,11 +11,15 @@ const TeacherListPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Teacher | null>(null);
-  const [form, setForm] = useState({ name: '', mobile: '', subject: '', qualification: '', joining_date: new Date().toISOString().split('T')[0], salary: 0, address: '', photo: null as string | null });
+  const [form, setForm] = useState({ name: '', mobile: '', subject: '', qualification: '', joining_date: new Date().toISOString().split('T')[0], salary: 0, address: '', photo: null as string | null, branch_id: '' });
   const navigate = useNavigate();
+  const { user } = useAuthStore();
 
   const loadData = async () => {
-    try { setTeachers(await window.api.teachers.getAll(search || undefined)); }
+    try { 
+      const permissions = user ? authService.getBranchPermissions(user) : { view: [], manage: [] };
+      setTeachers(await window.api.teachers.getAll({ search: search || undefined, branchIds: permissions.view })); 
+    }
     catch (err) { console.error(err); }
     finally { setLoading(false); }
   };
@@ -22,24 +28,25 @@ const TeacherListPage: React.FC = () => {
 
   const handleSave = async () => {
     if (!form.name.trim()) return;
+    if (!form.branch_id && user?.role === 'owner') return;
     if (editing) { await window.api.teachers.update(editing.id, form); }
     else { await window.api.teachers.create(form); }
     setShowForm(false); setEditing(null);
-    setForm({ name: '', mobile: '', subject: '', qualification: '', joining_date: new Date().toISOString().split('T')[0], salary: 0, address: '', photo: null });
+    setForm({ name: '', mobile: '', subject: '', qualification: '', joining_date: new Date().toISOString().split('T')[0], salary: 0, address: '', photo: null, branch_id: user?.role === 'owner' ? '' : (user?.branch_id || '') });
     loadData();
   };
 
   const handleDelete = async (id: number) => { await window.api.teachers.delete(id); loadData(); };
 
   const openEdit = (t: Teacher) => {
-    setEditing(t); setForm({ name: t.name, mobile: t.mobile, subject: t.subject, qualification: t.qualification, joining_date: t.joining_date, salary: t.salary, address: t.address, photo: t.photo }); setShowForm(true);
+    setEditing(t); setForm({ name: t.name, mobile: t.mobile, subject: t.subject, qualification: t.qualification, joining_date: t.joining_date, salary: t.salary, address: t.address, photo: t.photo, branch_id: t.branch_id || '' }); setShowForm(true);
   };
 
   return (
     <div className="space-y-6 animate-fade-in">
       <div className="page-header">
         <div><h1 className="page-title">Teachers</h1><p className="text-sm mt-1" style={{ color: 'var(--color-text-secondary)' }}>{teachers.length} teachers</p></div>
-        <button onClick={() => { setEditing(null); setForm({ name: '', mobile: '', subject: '', qualification: '', joining_date: new Date().toISOString().split('T')[0], salary: 0, address: '', photo: null }); setShowForm(true); }} className="btn-primary flex items-center gap-2"><Plus size={18} />Add Teacher</button>
+        <button onClick={() => { setEditing(null); setForm({ name: '', mobile: '', subject: '', qualification: '', joining_date: new Date().toISOString().split('T')[0], salary: 0, address: '', photo: null, branch_id: user?.role === 'owner' ? '' : (user?.branch_id || '') }); setShowForm(true); }} className="btn-primary flex items-center gap-2"><Plus size={18} />Add Teacher</button>
       </div>
 
       <div className="card p-4">
@@ -96,7 +103,19 @@ const TeacherListPage: React.FC = () => {
                 <div><label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Joining Date</label><input type="date" value={form.joining_date} onChange={(e) => setForm({ ...form, joining_date: e.target.value })} className="input-field" /></div>
                 <div><label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Salary (₹)</label><input type="number" value={form.salary || ''} onChange={(e) => setForm({ ...form, salary: Number(e.target.value) })} className="input-field" /></div>
               </div>
-              <div><label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Address</label><textarea value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className="input-field min-h-[60px] resize-none" /></div>
+              <div className="grid grid-cols-2 gap-4">
+                <div><label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Address</label><textarea value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className="input-field min-h-[60px] resize-none" /></div>
+                {user?.role === 'owner' && (
+                  <div>
+                    <label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Branch *</label>
+                    <select value={form.branch_id} onChange={(e) => setForm({ ...form, branch_id: e.target.value })} className="input-field">
+                      <option value="">Select Branch</option>
+                      <option value="001">Branch 001 - Main Branch</option>
+                      <option value="002">Branch 002 - Sub Branch</option>
+                    </select>
+                  </div>
+                )}
+              </div>
             </div>
             <div className="flex justify-end gap-3 mt-6">
               <button onClick={() => setShowForm(false)} className="btn-secondary">Cancel</button>

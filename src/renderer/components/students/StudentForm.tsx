@@ -1,22 +1,26 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Save, Camera } from 'lucide-react';
-import type { Course, Batch, StudentFormData } from '../../types';
+import { useAuthStore } from '../../stores/useAuthStore';
+import type { Course, Batch, StudentFormData, Branch } from '../../types';
 
 const StudentForm: React.FC = () => {
   const { id } = useParams();
   const isEdit = !!id;
   const navigate = useNavigate();
+  const { user } = useAuthStore();
 
   const [courses, setCourses] = useState<Course[]>([]);
   const [batches, setBatches] = useState<Batch[]>([]);
   const [filteredBatches, setFilteredBatches] = useState<Batch[]>([]);
+  const [branches, setBranches] = useState<Branch[]>([]);
   const [saving, setSaving] = useState(false);
   const [nextId, setNextId] = useState('');
 
   const [form, setForm] = useState<StudentFormData>({
     full_name: '', father_name: '', mother_name: '', mobile: '', alternate_mobile: '',
-    email: '', address: '', dob: '', course_id: 0, batch_id: 0,
+    email: '', address: '', dob: '', gender: 'other', branch_id: user?.role === 'owner' ? '' : (user?.branch_id || ''),
+    course_id: 0, batch_id: 0,
     joining_date: new Date().toISOString().split('T')[0], photo: null, aadhaar: '', notes: '',
   });
 
@@ -28,6 +32,11 @@ const StudentForm: React.FC = () => {
       ]);
       setCourses(coursesData);
       setBatches(batchesData);
+      
+      if (user?.role === 'owner') {
+        const branchesData = await window.api.sync.getBranches();
+        setBranches(branchesData);
+      }
 
       if (isEdit) {
         const student = await window.api.students.getById(Number(id));
@@ -35,7 +44,8 @@ const StudentForm: React.FC = () => {
           setForm({
             full_name: student.full_name, father_name: student.father_name, mother_name: student.mother_name,
             mobile: student.mobile, alternate_mobile: student.alternate_mobile, email: student.email,
-            address: student.address, dob: student.dob, course_id: student.course_id || 0, batch_id: student.batch_id || 0,
+            address: student.address, dob: student.dob, gender: student.gender || 'other', branch_id: student.branch_id || (user?.role === 'owner' ? '' : user?.branch_id) || '',
+            course_id: student.course_id || 0, batch_id: student.batch_id || 0,
             joining_date: student.joining_date, photo: student.photo, aadhaar: student.aadhaar, notes: student.notes,
           });
           setFilteredBatches(batchesData.filter((b: Batch) => b.course_id === student.course_id));
@@ -67,6 +77,12 @@ const StudentForm: React.FC = () => {
     setSaving(true);
 
     try {
+      // Enforce branch_id for owners
+      if (user?.role === 'owner' && !form.branch_id) {
+        alert("Please select a branch.");
+        return;
+      }
+
       if (isEdit) {
         await window.api.students.update(Number(id), form);
       } else {
@@ -134,6 +150,23 @@ const StudentForm: React.FC = () => {
                 <label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Date of Birth</label>
                 <input type="date" value={form.dob} onChange={(e) => setForm({ ...form, dob: e.target.value })} className="input-field" />
               </div>
+              <div>
+                <label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Gender</label>
+                <select value={form.gender} onChange={(e) => setForm({ ...form, gender: e.target.value as any })} className="input-field">
+                  <option value="male">Male</option>
+                  <option value="female">Female</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
+              {user?.role === 'owner' && (
+                <div>
+                  <label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Branch *</label>
+                  <select required value={form.branch_id || ''} onChange={(e) => setForm({ ...form, branch_id: e.target.value })} className="input-field">
+                    <option value="">Select Branch</option>
+                    {branches.map(b => <option key={b.branch_code} value={b.branch_code}>{b.branch_name}</option>)}
+                  </select>
+                </div>
+              )}
             </div>
           </div>
         </div>

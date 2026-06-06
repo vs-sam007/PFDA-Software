@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { ClipboardList, Check, X, Clock, Calendar } from 'lucide-react';
 import type { Teacher } from '../../types';
+import { useAuthStore } from '../../stores/useAuthStore';
+import { authService } from '../../services/authService';
 
 const TeacherAttendancePage: React.FC = () => {
   const [teachers, setTeachers] = useState<Teacher[]>([]);
@@ -11,11 +13,13 @@ const TeacherAttendancePage: React.FC = () => {
   const [attendance, setAttendance] = useState<Record<number, string>>({});
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const { user } = useAuthStore();
 
   useEffect(() => {
     const load = async () => {
+      const permissions = user ? authService.getBranchPermissions(user) : { view: [], manage: [] };
       const [teachersData, attendanceData] = await Promise.all([
-        window.api.teachers.getAll(),
+        window.api.teachers.getAll({ branchIds: permissions.view }),
         window.api.attendance.getTeacherAttendance({ date }),
       ]);
       setTeachers(teachersData.filter((t: Teacher) => t.status === 'active'));

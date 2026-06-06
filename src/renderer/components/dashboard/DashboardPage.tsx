@@ -1,15 +1,13 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  Users, UserPlus, IndianRupee, TrendingUp, AlertTriangle,
-  Clock, MessageSquare, GraduationCap, ArrowUpRight,
-  UserCheck, FileText, ClipboardList, Plus, BarChart3
-} from 'lucide-react';
+import { Activity, Users, DollarSign, BookOpen, UserPlus, FileText, CheckCircle, AlertCircle, PhoneCall, UserCheck, IndianRupee, TrendingUp, AlertTriangle, Clock, MessageSquare, GraduationCap, ArrowUpRight, ClipboardList, Plus, BarChart3 } from 'lucide-react';
+import { useAuthStore } from '../../stores/useAuthStore';
+import { authService } from '../../services/authService';
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell
 } from 'recharts';
-import type { DashboardStats } from '../../types';
+import type { DashboardStats, BranchRevenue } from '../../types';
 
 const CHART_COLORS = ['#6366F1', '#8B5CF6', '#EC4899', '#F59E0B', '#10B981', '#3B82F6'];
 
@@ -72,16 +70,19 @@ const StatCard: React.FC<StatCardProps> = ({ title, value, icon, gradient, trend
 };
 
 const DashboardPage: React.FC = () => {
+  const { user } = useAuthStore();
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [recentActivity, setRecentActivity] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
   const loadData = useCallback(async () => {
+    if (!user) return;
     try {
+      const branchIds = authService.getBranchPermissions(user).view;
       const [statsData, activityData] = await Promise.all([
-        window.api.dashboard.getStats(),
-        window.api.dashboard.getRecentActivity(),
+        window.api.dashboard.getStats(branchIds),
+        window.api.dashboard.getRecentActivity(branchIds),
       ]);
       setStats(statsData);
       setRecentActivity(activityData);
@@ -92,7 +93,17 @@ const DashboardPage: React.FC = () => {
     }
   }, []);
 
-  useEffect(() => { loadData(); }, [loadData]);
+  useEffect(() => { 
+    loadData(); 
+    
+    // Auto-refresh the dashboard every 10 seconds to keep data completely live
+    // (e.g. if another staff member marks attendance on the same PC)
+    const intervalId = setInterval(() => {
+      loadData();
+    }, 10000);
+    
+    return () => clearInterval(intervalId);
+  }, [loadData]);
 
   if (loading) {
     return (
@@ -102,7 +113,7 @@ const DashboardPage: React.FC = () => {
     );
   }
 
-  const statCards = [
+  const allStatCards = [
     { title: 'Total Students', value: stats?.total_students || 0, icon: <Users size={20} />, gradient: 'gradient-primary', onClick: () => navigate('/students') },
     { title: 'Active Students', value: stats?.active_students || 0, icon: <UserCheck size={20} />, gradient: 'gradient-success', onClick: () => navigate('/students') },
     { title: 'New Admissions (Month)', value: stats?.new_admissions_month || 0, icon: <UserPlus size={20} />, gradient: 'gradient-info', onClick: () => navigate('/students') },
@@ -115,6 +126,10 @@ const DashboardPage: React.FC = () => {
     { title: 'Students Present', value: stats?.students_present_today || 0, icon: <Users size={20} />, gradient: 'gradient-primary', onClick: () => navigate('/student-attendance') },
     { title: 'Teachers Present', value: stats?.teachers_present_today || 0, icon: <GraduationCap size={20} />, gradient: 'gradient-success', onClick: () => navigate('/teacher-attendance') },
   ];
+
+  const statCards = user?.role === 'owner' 
+    ? allStatCards.filter(c => ['Today\'s Collection', 'Monthly Revenue'].includes(c.title)).map(c => ({ ...c, onClick: undefined }))
+    : allStatCards;
 
   const quickActions = [
     { label: 'Add Student', icon: <UserPlus size={18} />, path: '/students/new', color: 'gradient-primary' },
@@ -168,63 +183,67 @@ const DashboardPage: React.FC = () => {
         ))}
       </div>
 
-      {/* Quick Actions */}
-      <div className="card p-5">
-        <h2 className="text-sm font-semibold mb-4" style={{ color: 'var(--color-text-primary)' }}>Quick Actions</h2>
-        <div className="flex flex-wrap gap-3">
-          {quickActions.map((action) => (
-            <button
-              key={action.label}
-              onClick={() => navigate(action.path)}
-              className={`${action.color} text-white px-4 py-2.5 rounded-xl flex items-center gap-2 text-sm font-medium transition-all duration-200 hover:opacity-90 hover:shadow-lg hover:-translate-y-0.5`}
-            >
-              {action.icon}
-              {action.label}
-            </button>
-          ))}
+      {/* Quick Actions (Hidden for Owner) */}
+      {user?.role !== 'owner' && (
+        <div className="card p-5">
+          <h2 className="text-sm font-semibold mb-4" style={{ color: 'var(--color-text-primary)' }}>Quick Actions</h2>
+          <div className="flex flex-wrap gap-3">
+            {quickActions.map((action) => (
+              <button
+                key={action.label}
+                onClick={() => navigate(action.path)}
+                className={`${action.color} text-white px-4 py-2.5 rounded-xl flex items-center gap-2 text-sm font-medium transition-all duration-200 hover:opacity-90 hover:shadow-lg hover:-translate-y-0.5`}
+              >
+                {action.icon}
+                {action.label}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Bottom Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Fee Alerts */}
-        <div className="card p-5">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-semibold" style={{ color: 'var(--color-text-primary)' }}>Fee Alerts</h2>
-            <button onClick={() => navigate('/fees')} className="text-xs font-medium" style={{ color: 'var(--color-primary)' }}>View All →</button>
+      <div className={`grid grid-cols-1 ${user?.role === 'owner' ? '' : 'lg:grid-cols-2'} gap-6`}>
+        {/* Fee Alerts (Hidden for Owner as they don't manage local fees) */}
+        {user?.role !== 'owner' && (
+          <div className="card p-5">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-sm font-semibold" style={{ color: 'var(--color-text-primary)' }}>Fee Alerts</h2>
+              <button onClick={() => navigate('/fees')} className="text-xs font-medium" style={{ color: 'var(--color-primary)' }}>View All →</button>
+            </div>
+            <div className="space-y-3">
+              {(stats?.pending_fees || 0) > 0 && (
+                <div className="flex items-center gap-3 p-3 rounded-lg" style={{ background: 'var(--color-warning-light)' }}>
+                  <Clock size={18} className="text-warning flex-shrink-0" />
+                  <div className="flex-1">
+                    <p className="text-sm font-medium" style={{ color: 'var(--color-text-primary)' }}>{stats?.pending_fees} Fees Pending</p>
+                    <p className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>Due in the coming days</p>
+                  </div>
+                  <button onClick={() => navigate('/fees')} className="text-xs font-medium" style={{ color: 'var(--color-warning)' }}>View →</button>
+                </div>
+              )}
+              {(stats?.overdue_fees || 0) > 0 && (
+                <div className="flex items-center gap-3 p-3 rounded-lg" style={{ background: 'var(--color-danger-light)' }}>
+                  <AlertTriangle size={18} className="text-danger flex-shrink-0" />
+                  <div className="flex-1">
+                    <p className="text-sm font-medium" style={{ color: 'var(--color-text-primary)' }}>{stats?.overdue_fees} Fees Overdue</p>
+                    <p className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>Action required immediately</p>
+                  </div>
+                  <button onClick={() => navigate('/fees')} className="text-xs font-medium" style={{ color: 'var(--color-danger)' }}>View →</button>
+                </div>
+              )}
+              {(stats?.pending_fees || 0) === 0 && (stats?.overdue_fees || 0) === 0 && (
+                <div className="text-center py-6">
+                  <div className="w-12 h-12 rounded-full mx-auto mb-3 flex items-center justify-center" style={{ background: 'var(--color-success-light)' }}>
+                    <IndianRupee size={20} className="text-success" />
+                  </div>
+                  <p className="text-sm font-medium" style={{ color: 'var(--color-text-primary)' }}>All Fees Clear!</p>
+                  <p className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>No pending or overdue fees</p>
+                </div>
+              )}
+            </div>
           </div>
-          <div className="space-y-3">
-            {(stats?.pending_fees || 0) > 0 && (
-              <div className="flex items-center gap-3 p-3 rounded-lg" style={{ background: 'var(--color-warning-light)' }}>
-                <Clock size={18} className="text-warning flex-shrink-0" />
-                <div className="flex-1">
-                  <p className="text-sm font-medium" style={{ color: 'var(--color-text-primary)' }}>{stats?.pending_fees} Fees Pending</p>
-                  <p className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>Due in the coming days</p>
-                </div>
-                <button onClick={() => navigate('/fees')} className="text-xs font-medium" style={{ color: 'var(--color-warning)' }}>View →</button>
-              </div>
-            )}
-            {(stats?.overdue_fees || 0) > 0 && (
-              <div className="flex items-center gap-3 p-3 rounded-lg" style={{ background: 'var(--color-danger-light)' }}>
-                <AlertTriangle size={18} className="text-danger flex-shrink-0" />
-                <div className="flex-1">
-                  <p className="text-sm font-medium" style={{ color: 'var(--color-text-primary)' }}>{stats?.overdue_fees} Fees Overdue</p>
-                  <p className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>Action required immediately</p>
-                </div>
-                <button onClick={() => navigate('/fees')} className="text-xs font-medium" style={{ color: 'var(--color-danger)' }}>View →</button>
-              </div>
-            )}
-            {(stats?.pending_fees || 0) === 0 && (stats?.overdue_fees || 0) === 0 && (
-              <div className="text-center py-6">
-                <div className="w-12 h-12 rounded-full mx-auto mb-3 flex items-center justify-center" style={{ background: 'var(--color-success-light)' }}>
-                  <IndianRupee size={20} className="text-success" />
-                </div>
-                <p className="text-sm font-medium" style={{ color: 'var(--color-text-primary)' }}>All Fees Clear!</p>
-                <p className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>No pending or overdue fees</p>
-              </div>
-            )}
-          </div>
-        </div>
+        )}
 
         {/* Recent Activity */}
         <div className="card p-5">
@@ -232,7 +251,7 @@ const DashboardPage: React.FC = () => {
             <h2 className="text-sm font-semibold" style={{ color: 'var(--color-text-primary)' }}>Recent Activity</h2>
           </div>
           <div className="space-y-1">
-            {recentActivity.length === 0 ? (
+            {recentActivity.filter(a => user?.role === 'owner' ? a.type === 'fee_collected' : true).length === 0 ? (
               <div className="text-center py-6">
                 <div className="w-12 h-12 rounded-full mx-auto mb-3 flex items-center justify-center" style={{ background: 'var(--color-surface-elevated)' }}>
                   <BarChart3 size={20} style={{ color: 'var(--color-text-secondary)' }} />
@@ -241,7 +260,7 @@ const DashboardPage: React.FC = () => {
                 <p className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>Start by adding students or collecting fees</p>
               </div>
             ) : (
-              recentActivity.map((activity, idx) => (
+              recentActivity.filter(a => user?.role === 'owner' ? a.type === 'fee_collected' : true).map((activity, idx) => (
                 <div key={idx} className="flex items-center gap-3 py-2.5 px-2 rounded-lg hover:bg-surface-hover transition-colors">
                   <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: 'var(--color-surface-elevated)' }}>
                     {getActivityIcon(activity.type)}

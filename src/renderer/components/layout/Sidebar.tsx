@@ -5,6 +5,8 @@ import {
   ClipboardList, MessageSquare, BarChart3, FileText, Settings,
   Database, ChevronLeft, ChevronRight, BookOpen, UserCog
 } from 'lucide-react';
+import { useAuthStore } from '../../stores/useAuthStore';
+import logoImg from '../../../assets/logo.jpg';
 
 interface NavItem {
   id: string;
@@ -21,8 +23,8 @@ const navItems: NavItem[] = [
   { id: 'teachers', label: 'Teachers', icon: <GraduationCap size={20} />, path: '/teachers' },
   { id: 'student-attendance', label: 'Student Attendance', icon: <UserCheck size={20} />, path: '/student-attendance' },
   { id: 'teacher-attendance', label: 'Teacher Attendance', icon: <ClipboardList size={20} />, path: '/teacher-attendance' },
-  { id: 'enquiries', label: 'Enquiries', icon: <MessageSquare size={20} />, path: '/enquiries' },
-  { id: 'analytics', label: 'Lead Analytics', icon: <BarChart3 size={20} />, path: '/analytics' },
+  { id: 'enquiries', label: 'CRM Pipeline', icon: <MessageSquare size={20} />, path: '/enquiries' },
+  { id: 'analytics', label: 'Executive Analytics', icon: <BarChart3 size={20} />, path: '/analytics' },
   { id: 'reports', label: 'Reports', icon: <FileText size={20} />, path: '/reports' },
   { id: 'users', label: 'User Management', icon: <UserCog size={20} />, path: '/users' },
   { id: 'settings', label: 'Settings', icon: <Settings size={20} />, path: '/settings' },
@@ -33,6 +35,19 @@ const Sidebar: React.FC = () => {
   const [collapsed, setCollapsed] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
+  const { user } = useAuthStore();
+
+  const filteredNavItems = navItems.filter(item => {
+    if (user?.role === 'owner') {
+      // Owner only sees Dashboard, Analytics, Users, Settings, Backup
+      const ownerAllowed = ['dashboard', 'analytics', 'users', 'settings', 'backup'];
+      return ownerAllowed.includes(item.id);
+    } else {
+      // Branch Admin sees operational modules, but not Users, Settings, Backup
+      const branchHidden = ['users', 'settings', 'backup'];
+      return !branchHidden.includes(item.id);
+    }
+  });
 
   return (
     <div
@@ -46,9 +61,7 @@ const Sidebar: React.FC = () => {
     >
       {/* Logo Area */}
       <div className="flex items-center gap-3 px-4 h-16 border-b" style={{ borderColor: 'var(--color-border)' }}>
-        <div className="w-9 h-9 rounded-xl gradient-primary flex items-center justify-center flex-shrink-0">
-          <span className="text-white font-bold text-sm">PA</span>
-        </div>
+        <img src={logoImg} alt="Logo" className="w-9 h-9 rounded-xl object-cover flex-shrink-0" />
         {!collapsed && (
           <div className="animate-fade-in overflow-hidden">
             <h1 className="text-sm font-bold tracking-tight" style={{ color: 'var(--color-text-primary)' }}>
@@ -63,7 +76,7 @@ const Sidebar: React.FC = () => {
 
       {/* Navigation */}
       <nav className="flex-1 overflow-y-auto py-3 px-2.5 space-y-0.5">
-        {navItems.map((item) => {
+        {filteredNavItems.map((item) => {
           const isActive = item.path === '/' 
             ? location.pathname === '/' 
             : location.pathname.startsWith(item.path);

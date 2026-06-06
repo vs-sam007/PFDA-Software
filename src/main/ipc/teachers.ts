@@ -4,14 +4,24 @@ import { getDatabase } from '../database/connection';
 export function registerTeacherHandlers(): void {
   const db = getDatabase();
 
-  ipcMain.handle('teachers:getAll', (_event, search?: string) => {
-    if (search) {
-      const searchTerm = `%${search}%`;
-      return db.prepare(
-        "SELECT * FROM teachers WHERE name LIKE ? OR teacher_id LIKE ? OR mobile LIKE ? ORDER BY name"
-      ).all(searchTerm, searchTerm, searchTerm);
+  ipcMain.handle('teachers:getAll', (_event, filters?: { search?: string; branchIds?: string[] }) => {
+    let query = "SELECT * FROM teachers WHERE 1=1";
+    const params: any[] = [];
+
+    if (filters?.search) {
+      const searchTerm = `%${filters.search}%`;
+      query += " AND (name LIKE ? OR teacher_id LIKE ? OR mobile LIKE ?)";
+      params.push(searchTerm, searchTerm, searchTerm);
     }
-    return db.prepare('SELECT * FROM teachers ORDER BY name').all();
+
+    if (filters?.branchIds && filters.branchIds.length > 0 && !filters.branchIds.includes('*')) {
+      const placeholders = filters.branchIds.map(() => '?').join(',');
+      query += ` AND branch_id IN (${placeholders})`;
+      params.push(...filters.branchIds);
+    }
+
+    query += " ORDER BY name";
+    return db.prepare(query).all(...params);
   });
 
   ipcMain.handle('teachers:getById', (_event, id: number) => {
@@ -34,8 +44,8 @@ export function registerTeacherHandlers(): void {
     }
 
     const stmt = db.prepare(`
-      INSERT INTO teachers (teacher_id, name, mobile, subject, qualification, joining_date, salary, address, photo)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO teachers (teacher_id, name, mobile, subject, qualification, joining_date, salary, address, photo, branch_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     const info = stmt.run(
@@ -47,7 +57,8 @@ export function registerTeacherHandlers(): void {
       data.joining_date || new Date().toISOString().split('T')[0],
       data.salary || 0,
       data.address || '',
-      data.photo || null
+      data.photo || null,
+      data.branch_id || null
     );
 
     return db.prepare('SELECT * FROM teachers WHERE id = ?').get(info.lastInsertRowid);
@@ -56,7 +67,7 @@ export function registerTeacherHandlers(): void {
   ipcMain.handle('teachers:update', (_event, id: number, data: any) => {
     const fields: string[] = [];
     const values: any[] = [];
-    const allowedFields = ['name', 'mobile', 'subject', 'qualification', 'joining_date', 'salary', 'address', 'photo', 'status'];
+    const allowedFields = ['name', 'mobile', 'subject', 'qualification', 'joining_date', 'salary', 'address', 'photo', 'status', 'branch_id'];
 
     for (const field of allowedFields) {
       if (data[field] !== undefined) {

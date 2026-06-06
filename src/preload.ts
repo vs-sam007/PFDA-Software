@@ -3,14 +3,15 @@ import { contextBridge, ipcRenderer } from 'electron';
 contextBridge.exposeInMainWorld('api', {
   // Dashboard
   dashboard: {
-    getStats: () => ipcRenderer.invoke('dashboard:getStats'),
-    getRecentActivity: () => ipcRenderer.invoke('dashboard:getRecentActivity'),
+    getStats: (branchIds: string[]) => ipcRenderer.invoke('dashboard:getStats', branchIds),
+    getRecentActivity: (branchIds: string[]) => ipcRenderer.invoke('dashboard:getRecentActivity', branchIds),
   },
 
   // Students
   students: {
     getAll: (filters?: any) => ipcRenderer.invoke('students:getAll', filters),
     getById: (id: number) => ipcRenderer.invoke('students:getById', id),
+    getProfile: (id: number) => ipcRenderer.invoke('students:getProfile', id),
     create: (data: any) => ipcRenderer.invoke('students:create', data),
     update: (id: number, data: any) => ipcRenderer.invoke('students:update', id, data),
     delete: (id: number) => ipcRenderer.invoke('students:delete', id),
@@ -41,11 +42,12 @@ contextBridge.exposeInMainWorld('api', {
     getDefaulters: () => ipcRenderer.invoke('fees:getDefaulters'),
     getDueSoon: (days: number) => ipcRenderer.invoke('fees:getDueSoon', days),
     createFeeRecord: (data: any) => ipcRenderer.invoke('fees:createFeeRecord', data),
+    getHistory: (branchIds: string[]) => ipcRenderer.invoke('fees:getHistory', branchIds),
   },
 
   // Teachers
   teachers: {
-    getAll: (search?: string) => ipcRenderer.invoke('teachers:getAll', search),
+    getAll: (filters?: any) => ipcRenderer.invoke('teachers:getAll', filters),
     getById: (id: number) => ipcRenderer.invoke('teachers:getById', id),
     create: (data: any) => ipcRenderer.invoke('teachers:create', data),
     update: (id: number, data: any) => ipcRenderer.invoke('teachers:update', id, data),
@@ -54,12 +56,13 @@ contextBridge.exposeInMainWorld('api', {
 
   // Attendance
   attendance: {
-    markStudent: (data: any[]) => ipcRenderer.invoke('attendance:markStudent', data),
-    markTeacher: (data: any[]) => ipcRenderer.invoke('attendance:markTeacher', data),
-    getStudentAttendance: (filters: any) => ipcRenderer.invoke('attendance:getStudentAttendance', filters),
-    getTeacherAttendance: (filters: any) => ipcRenderer.invoke('attendance:getTeacherAttendance', filters),
-    getStudentMonthlyReport: (studentId: number, month: string) => ipcRenderer.invoke('attendance:getStudentMonthlyReport', studentId, month),
-    getTeacherMonthlyReport: (teacherId: number, month: string) => ipcRenderer.invoke('attendance:getTeacherMonthlyReport', teacherId, month),
+    getDaily: (filters: { date: string; batch_id?: number; branchIds?: string[] }) => ipcRenderer.invoke('attendance:getDaily', filters),
+    markBulk: (records: any[]) => ipcRenderer.invoke('attendance:markBulk', records),
+    getStats: (filters: { date: string; branchIds?: string[] }) => ipcRenderer.invoke('attendance:getStats', filters),
+    getStudentHistory: (studentId: number) => ipcRenderer.invoke('attendance:getStudentHistory', studentId),
+    getReports: (filters: { startDate: string; endDate: string; batch_id?: number; branchIds?: string[] }) => ipcRenderer.invoke('attendance:getReports', filters),
+    getTeacherAttendance: (filters: { date: string }) => ipcRenderer.invoke('attendance:getTeacherAttendance', filters),
+    markTeacher: (records: any[]) => ipcRenderer.invoke('attendance:markTeacher', records),
   },
 
   // Enquiries
@@ -68,11 +71,13 @@ contextBridge.exposeInMainWorld('api', {
     getById: (id: number) => ipcRenderer.invoke('enquiries:getById', id),
     create: (data: any) => ipcRenderer.invoke('enquiries:create', data),
     update: (id: number, data: any) => ipcRenderer.invoke('enquiries:update', id, data),
+    updateStatus: (id: number, status: string) => ipcRenderer.invoke('enquiries:updateStatus', id, status),
     delete: (id: number) => ipcRenderer.invoke('enquiries:delete', id),
     addFollowUp: (enquiryId: number, data: any) => ipcRenderer.invoke('enquiries:addFollowUp', enquiryId, data),
     getFollowUps: (enquiryId: number) => ipcRenderer.invoke('enquiries:getFollowUps', enquiryId),
-    getTodayFollowUps: () => ipcRenderer.invoke('enquiries:getTodayFollowUps'),
-    getAnalytics: () => ipcRenderer.invoke('enquiries:getAnalytics'),
+    getFollowUpsDashboard: (branchIds?: string[]) => ipcRenderer.invoke('enquiries:getFollowUpsDashboard', branchIds),
+    convertToStudent: (id: number) => ipcRenderer.invoke('enquiries:convertToStudent', id),
+    getAnalytics: (branchIds?: string[]) => ipcRenderer.invoke('enquiries:getAnalytics', branchIds),
   },
 
   // Notifications
@@ -116,5 +121,23 @@ contextBridge.exposeInMainWorld('api', {
   // Search
   search: {
     global: (query: string) => ipcRenderer.invoke('search:global', query),
+  },
+
+  // Sync (Hybrid Fee Synchronization)
+  sync: {
+    saveFeeTransaction: (data: any) => ipcRenderer.invoke('sync:saveFeeTransaction', data),
+    updateSyncStatus: (id: number, status: string) => ipcRenderer.invoke('sync:updateSyncStatus', id, status),
+    getPendingTransactions: () => ipcRenderer.invoke('sync:getPendingTransactions'),
+    getSyncStats: () => ipcRenderer.invoke('sync:getSyncStats'),
+    resetFailedToRetry: () => ipcRenderer.invoke('sync:resetFailedToRetry'),
+    getFeeTransactionsByBranch: (branchIds: string[]) => ipcRenderer.invoke('sync:getFeeTransactionsByBranch', branchIds),
+    getBranchRevenue: (branchIds: string[]) => ipcRenderer.invoke('sync:getBranchRevenue', branchIds),
+    getBranches: () => ipcRenderer.invoke('sync:getBranches'),
+    insertRealtimeTransaction: (data: any) => ipcRenderer.invoke('sync:insertRealtimeTransaction', data),
+  },
+
+  // Analytics
+  analytics: {
+    getFullDashboard: (filters: any) => ipcRenderer.invoke('analytics:getFullDashboard', filters),
   },
 });

@@ -1,42 +1,74 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Search, Filter, Eye, Edit2, Trash2, X, Users as UsersIcon } from 'lucide-react';
-import type { Student, Course, Batch } from '../../types';
+import { Plus, Search, Filter, Eye, Edit2, Trash2, X, Users as UsersIcon, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useAuthStore } from '../../stores/useAuthStore';
+import { authService } from '../../services/authService';
+import type { Student, Course, Batch, Branch } from '../../types';
 
 const StudentListPage: React.FC = () => {
+  const { user } = useAuthStore();
   const [students, setStudents] = useState<Student[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
   const [batches, setBatches] = useState<Batch[]>([]);
+  const [branches, setBranches] = useState<Branch[]>([]);
   const [loading, setLoading] = useState(true);
+  
+  // Filters
   const [search, setSearch] = useState('');
   const [filterCourse, setFilterCourse] = useState<number | ''>('');
   const [filterBatch, setFilterBatch] = useState<number | ''>('');
   const [filterStatus, setFilterStatus] = useState<string>('');
+  const [filterBranch, setFilterBranch] = useState<string>('');
+  
+  // Pagination
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 15;
+
   const [deleteConfirm, setDeleteConfirm] = useState<number | null>(null);
   const navigate = useNavigate();
 
   const loadData = useCallback(async () => {
+    if (!user) return;
     try {
+      setLoading(true);
       const filters: any = {};
       if (search) filters.search = search;
       if (filterCourse) filters.course_id = filterCourse;
       if (filterBatch) filters.batch_id = filterBatch;
       if (filterStatus) filters.status = filterStatus;
+      
+      const permissions = authService.getBranchPermissions(user);
+      // If owner chose a specific branch filter, use that, else use their view permissions
+      if (user.role === 'owner' && filterBranch) {
+        filters.branchIds = [filterBranch];
+      } else {
+        filters.branchIds = permissions.view;
+      }
 
-      const [studentsData, coursesData, batchesData] = await Promise.all([
+      const promises: Promise<any>[] = [
         window.api.students.getAll(filters),
         window.api.courses.getAll(),
         window.api.batches.getAll(),
-      ]);
+      ];
+      if (user.role === 'owner') {
+        promises.push(window.api.sync.getBranches());
+      }
+
+      const [studentsData, coursesData, batchesData, branchesData] = await Promise.all(promises);
+      
       setStudents(studentsData);
       setCourses(coursesData);
       setBatches(batchesData);
+      if (branchesData) setBranches(branchesData);
+      
+      // Reset to page 1 on filter change
+      setCurrentPage(1);
     } catch (err) {
       console.error('Load error:', err);
     } finally {
       setLoading(false);
     }
-  }, [search, filterCourse, filterBatch, filterStatus]);
+  }, [search, filterCourse, filterBatch, filterStatus, filterBranch, user]);
 
   useEffect(() => { loadData(); }, [loadData]);
 
@@ -58,6 +90,13 @@ const StudentListPage: React.FC = () => {
       default: return <span className="badge">{status}</span>;
     }
   };
+
+  // Pagination logic
+  const totalPages = Math.ceil(students.length / itemsPerPage);
+  const paginatedStudents = useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage;
+    return students.slice(start, start + itemsPerPage);
+  }, [students, currentPage]);
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -88,15 +127,21 @@ const StudentListPage: React.FC = () => {
               className="input-field pl-9"
             />
           </div>
-          <select value={filterCourse} onChange={(e) => setFilterCourse(e.target.value ? Number(e.target.value) : '')} className="input-field w-48">
+          {user?.role === 'owner' && (
+            <select value={filterBranch} onChange={(e) => setFilterBranch(e.target.value)} className="input-field w-36">
+              <option value="">All Branches</option>
+              {branches.map(b => <option key={b.branch_code} value={b.branch_code}>{b.branch_code}</option>)}
+            </select>
+          )}
+          <select value={filterCourse} onChange={(e) => setFilterCourse(e.target.value ? Number(e.target.value) : '')} className="input-field w-40">
             <option value="">All Courses</option>
             {courses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
-          <select value={filterBatch} onChange={(e) => setFilterBatch(e.target.value ? Number(e.target.value) : '')} className="input-field w-48">
+          <select value={filterBatch} onChange={(e) => setFilterBatch(e.target.value ? Number(e.target.value) : '')} className="input-field w-40">
             <option value="">All Batches</option>
             {batches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
           </select>
-          <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="input-field w-40">
+          <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="input-field w-32">
             <option value="">All Status</option>
             <option value="active">Active</option>
             <option value="inactive">Inactive</option>
@@ -134,13 +179,14 @@ const StudentListPage: React.FC = () => {
                   <th className="text-left text-xs font-semibold px-4 py-3" style={{ color: 'var(--color-text-secondary)' }}>Mobile</th>
                   <th className="text-left text-xs font-semibold px-4 py-3" style={{ color: 'var(--color-text-secondary)' }}>Course</th>
                   <th className="text-left text-xs font-semibold px-4 py-3" style={{ color: 'var(--color-text-secondary)' }}>Batch</th>
+                  <th className="text-left text-xs font-semibold px-4 py-3" style={{ color: 'var(--color-text-secondary)' }}>Attendance</th>
                   <th className="text-left text-xs font-semibold px-4 py-3" style={{ color: 'var(--color-text-secondary)' }}>Joining</th>
                   <th className="text-left text-xs font-semibold px-4 py-3" style={{ color: 'var(--color-text-secondary)' }}>Status</th>
                   <th className="text-right text-xs font-semibold px-4 py-3" style={{ color: 'var(--color-text-secondary)' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {students.map((student) => (
+                {paginatedStudents.map((student) => (
                   <tr key={student.id} className="table-row">
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
@@ -161,6 +207,21 @@ const StudentListPage: React.FC = () => {
                     <td className="px-4 py-3 text-sm" style={{ color: 'var(--color-text-primary)' }}>{student.mobile || '—'}</td>
                     <td className="px-4 py-3 text-sm" style={{ color: 'var(--color-text-primary)' }}>{student.course_name || '—'}</td>
                     <td className="px-4 py-3 text-sm" style={{ color: 'var(--color-text-primary)' }}>{student.batch_name || '—'}</td>
+                    <td className="px-4 py-3">
+                      {(() => {
+                        const total = student.total_attendance || 0;
+                        const present = student.present_attendance || 0;
+                        if (total === 0) return <span className="text-xs text-secondary">—</span>;
+                        const pct = Math.round((present / total) * 100);
+                        return (
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-medium" style={{ color: 'var(--color-text-primary)' }}>{pct}%</span>
+                            {pct < 60 && <span className="w-2 h-2 rounded-full bg-danger" title="Critical Attendance" />}
+                            {pct >= 60 && pct < 75 && <span className="w-2 h-2 rounded-full bg-warning" title="Warning Attendance" />}
+                          </div>
+                        );
+                      })()}
+                    </td>
                     <td className="px-4 py-3 text-sm" style={{ color: 'var(--color-text-secondary)' }}>{student.joining_date}</td>
                     <td className="px-4 py-3">{getStatusBadge(student.status)}</td>
                     <td className="px-4 py-3">
@@ -180,6 +241,44 @@ const StudentListPage: React.FC = () => {
                 ))}
               </tbody>
             </table>
+            
+            {/* Pagination Controls */}
+            {totalPages > 1 && (
+              <div className="flex items-center justify-between px-4 py-3 border-t" style={{ borderColor: 'var(--color-border)' }}>
+                <span className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>
+                  Showing {(currentPage - 1) * itemsPerPage + 1} to {Math.min(currentPage * itemsPerPage, students.length)} of {students.length}
+                </span>
+                <div className="flex gap-2">
+                  <button 
+                    onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                    disabled={currentPage === 1}
+                    className="w-8 h-8 rounded flex items-center justify-center disabled:opacity-50 hover:bg-surface-hover transition-colors"
+                  >
+                    <ChevronLeft size={16} />
+                  </button>
+                  <div className="flex items-center gap-1">
+                    {Array.from({ length: totalPages }).map((_, i) => (
+                      <button
+                        key={i}
+                        onClick={() => setCurrentPage(i + 1)}
+                        className={`w-8 h-8 rounded text-sm font-medium transition-colors ${
+                          currentPage === i + 1 ? 'bg-primary text-white' : 'hover:bg-surface-hover'
+                        }`}
+                      >
+                        {i + 1}
+                      </button>
+                    ))}
+                  </div>
+                  <button 
+                    onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                    disabled={currentPage === totalPages}
+                    className="w-8 h-8 rounded flex items-center justify-center disabled:opacity-50 hover:bg-surface-hover transition-colors"
+                  >
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

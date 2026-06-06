@@ -1,13 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, Bell, Sun, Moon, X, User, GraduationCap, MessageSquare } from 'lucide-react';
+import { Search, Bell, Sun, Moon, X, User, GraduationCap, MessageSquare, LogOut } from 'lucide-react';
 import { useThemeStore } from '../../stores/useThemeStore';
 import { useNotificationStore } from '../../stores/useNotificationStore';
+import { useAuthStore } from '../../stores/useAuthStore';
 import type { SearchResult } from '../../types';
 
 const Header: React.FC = () => {
   const { isDark, toggle } = useThemeStore();
   const { unreadCount, notifications, isOpen, setOpen, fetchNotifications, fetchUnreadCount, markAsRead, markAllAsRead } = useNotificationStore();
+  const { user, logout } = useAuthStore();
   const navigate = useNavigate();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -204,6 +206,26 @@ const Header: React.FC = () => {
             </div>
           )}
         </div>
+
+        {/* User Info & Logout */}
+        {user && (
+          <div className="flex items-center gap-3 ml-2 pl-3" style={{ borderLeft: '1px solid var(--color-border)' }}>
+            <div className="text-right">
+              <p className="text-xs font-semibold" style={{ color: 'var(--color-text-primary)' }}>{user.name}</p>
+              <p className="text-[10px] font-medium" style={{ color: 'var(--color-text-secondary)' }}>
+                {user.role === 'owner' ? 'Owner' : user.role === 'branch_admin' ? `Branch ${user.branch_id}` : user.role}
+              </p>
+            </div>
+            <button
+              onClick={logout}
+              className="w-9 h-9 rounded-lg flex items-center justify-center transition-all duration-200 hover:bg-surface-hover"
+              title="Sign out"
+              id="logout-button"
+            >
+              <LogOut size={18} style={{ color: 'var(--color-text-secondary)' }} />
+            </button>
+          </div>
+        )}
       </div>
     </header>
   );

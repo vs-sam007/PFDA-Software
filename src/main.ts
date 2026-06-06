@@ -16,7 +16,10 @@ import { registerBackupHandlers } from './main/ipc/backup';
 import { registerReportHandlers } from './main/ipc/reports';
 import { registerSearchHandlers } from './main/ipc/search';
 import { registerUserHandlers } from './main/ipc/users';
+import { registerSyncHandlers } from './main/ipc/sync';
+import { registerAnalyticsHandlers } from './main/ipc/analytics';
 import { runReminderEngine } from './main/services/reminder-engine';
+import { runAutoBackup } from './main/services/auto-backup';
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
 if (started) {
@@ -32,7 +35,7 @@ const createWindow = () => {
     minWidth: 1024,
     minHeight: 700,
     title: 'PFDA Academy Management System',
-    icon: path.join(__dirname, '../../assets/icon.png'),
+    icon: path.join(__dirname, '../../src/assets/icon.jpg'),
     backgroundColor: '#141422',
     show: false,
     webPreferences: {
@@ -83,6 +86,8 @@ function initializeApp() {
   registerReportHandlers();
   registerSearchHandlers();
   registerUserHandlers();
+  registerSyncHandlers();
+  registerAnalyticsHandlers();
 
   // Run reminder engine on startup
   try {
@@ -91,6 +96,9 @@ function initializeApp() {
     console.error('[App] Reminder engine error:', err);
   }
 
+  // Run automated backup routine on startup
+  runAutoBackup();
+
   console.log('[App] All handlers registered successfully');
 }
 
@@ -98,12 +106,13 @@ app.on('ready', () => {
   initializeApp();
   createWindow();
 
-  // Run reminder engine every hour
+  // Run reminder engine and backup check every hour
   setInterval(() => {
     try {
       runReminderEngine();
+      runAutoBackup();
     } catch (err) {
-      console.error('[App] Reminder engine error:', err);
+      console.error('[App] Background task error:', err);
     }
   }, 60 * 60 * 1000);
 });

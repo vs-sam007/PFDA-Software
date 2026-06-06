@@ -1,31 +1,61 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { ArrowLeft, Save, IndianRupee } from 'lucide-react';
-import type { Student } from '../../types';
+import { useAuthStore } from '../../stores/useAuthStore';
+import type { Student, Branch } from '../../types';
 
 const FeeCollectionForm: React.FC = () => {
+  const { user } = useAuthStore();
   const navigate = useNavigate();
+  const location = useLocation();
   const [students, setStudents] = useState<Student[]>([]);
+  const [branches, setBranches] = useState<Branch[]>([]);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<any>(null);
   const [form, setForm] = useState({
-    student_id: 0, amount: 0, payment_mode: 'cash' as string,
+    fee_record_id: location.state?.feeRecord?.id || 0,
+    student_id: location.state?.feeRecord?.student_id || 0,
+    amount: location.state?.feeRecord ? (location.state.feeRecord.amount - location.state.feeRecord.paid_amount) : 0,
+    payment_mode: 'cash' as string,
     payment_date: new Date().toISOString().split('T')[0],
-    due_date: new Date().toISOString().split('T')[0], remarks: '',
+    due_date: location.state?.feeRecord?.due_date || new Date().toISOString().split('T')[0], 
+    remarks: '',
+    branch_id: user?.role === 'owner' ? '' : (user?.branch_id || '')
   });
 
   useEffect(() => {
     window.api.students.getAll({ status: 'active' }).then(setStudents);
-  }, []);
+    if (user?.role === 'owner') {
+      window.api.sync.getBranches().then(setBranches);
+    }
+  }, [user]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.student_id || !form.amount) return;
     setSaving(true);
+    setError(null);
     try {
-      const result = await window.api.fees.collect(form);
+      const student = students.find(s => s.id === form.student_id);
+      
+      let finalBranchId = form.branch_id;
+      if (user?.role === 'owner' && !finalBranchId) {
+        throw new Error("Please select a branch to sync this fee to.");
+      }
+      if (!finalBranchId) finalBranchId = 'UNKNOWN';
+
+      const payload = {
+        ...form,
+        branch_id: finalBranchId,
+        student_name: student?.full_name || 'Unknown',
+      };
+      const result = await window.api.fees.collect(payload);
       setReceipt(result);
-    } catch (err) { console.error(err); }
+    } catch (err: any) { 
+      console.error(err);
+      setError(err.message || 'Failed to collect payment');
+    }
     finally { setSaving(false); }
   };
 
@@ -46,6 +76,7 @@ const FeeCollectionForm: React.FC = () => {
             <div className="flex justify-between text-sm"><span style={{ color: 'var(--color-text-secondary)' }}>Date</span><span className="font-medium" style={{ color: 'var(--color-text-primary)' }}>{receipt.payment_date}</span></div>
           </div>
           <div className="flex gap-3 justify-center">
+            <button onClick={() => navigate('/fees/print', { state: { receiptId: receipt.id } })} className="btn-secondary">Print Receipt</button>
             <button onClick={() => navigate('/fees')} className="btn-secondary">Back to Fees</button>
             <button onClick={() => { setReceipt(null); setForm({ ...form, student_id: 0, amount: 0, remarks: '' }); }} className="btn-primary">Collect Another</button>
           </div>
@@ -64,9 +95,23 @@ const FeeCollectionForm: React.FC = () => {
       </div>
 
       <form onSubmit={handleSubmit} className="card p-6 space-y-5">
+        {error && (
+          <div className="bg-red-50 text-red-600 p-3 rounded-lg text-sm mb-4">
+            {error}
+          </div>
+        )}
+        {user?.role === 'owner' && (
+          <div>
+            <label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Branch for Sync *</label>
+            <select required value={form.branch_id} onChange={(e) => setForm({ ...form, branch_id: e.target.value })} className="input-field">
+              <option value="">Select Branch</option>
+              {branches.map(b => <option key={b.branch_code} value={b.branch_code}>{b.branch_name} ({b.branch_code})</option>)}
+            </select>
+          </div>
+        )}
         <div>
           <label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Student *</label>
-          <select required value={form.student_id} onChange={(e) => setForm({ ...form, student_id: Number(e.target.value) })} className="input-field">
+          <select required disabled={!!form.fee_record_id} value={form.student_id} onChange={(e) => setForm({ ...form, student_id: Number(e.target.value) })} className="input-field disabled:opacity-50">
             <option value={0}>Select Student</option>
             {students.map(s => <option key={s.id} value={s.id}>{s.full_name} ({s.student_id})</option>)}
           </select>
@@ -86,11 +131,11 @@ const FeeCollectionForm: React.FC = () => {
           </div>
           <div>
             <label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Payment Date</label>
-            <input type="date" value={form.payment_date} onChange={(e) => setForm({ ...form, payment_date: e.target.value })} className="input-field" />
+            <input type="date" required value={form.payment_date} onChange={(e) => setForm({ ...form, payment_date: e.target.value })} className="input-field" />
           </div>
           <div>
             <label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Due Date</label>
-            <input type="date" value={form.due_date} onChange={(e) => setForm({ ...form, due_date: e.target.value })} className="input-field" />
+            <input type="date" disabled={!!form.fee_record_id} required value={form.due_date} onChange={(e) => setForm({ ...form, due_date: e.target.value })} className="input-field disabled:opacity-50" />
           </div>
         </div>
         <div>

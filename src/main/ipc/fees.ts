@@ -51,15 +51,32 @@ export function registerFeeHandlers(): void {
   });
 
   ipcMain.handle('fees:collect', (_event, data: any) => {
-    const { student_id, amount, payment_mode, payment_date, due_date, remarks } = data;
+    const { student_id, fee_record_id, amount, payment_mode, payment_date, due_date, remarks } = data;
+
+    if (amount <= 0) {
+      throw new Error('Payment amount must be greater than zero.');
+    }
 
     // Create or update fee record
     let feeRecord: any;
-    const existingPending = db.prepare(
-      "SELECT * FROM fee_records WHERE student_id = ? AND due_date = ? AND status IN ('pending', 'partial')"
-    ).get(student_id, due_date);
+    
+    // If fee_record_id is provided, we update that exact record
+    let existingPending;
+    if (fee_record_id) {
+      existingPending = db.prepare("SELECT * FROM fee_records WHERE id = ?").get(fee_record_id);
+    } else {
+      // Fallback: guess by student_id and due_date
+      existingPending = db.prepare(
+        "SELECT * FROM fee_records WHERE student_id = ? AND due_date = ? AND status IN ('pending', 'partial')"
+      ).get(student_id, due_date);
+    }
 
     if (existingPending) {
+      const remainingBalance = (existingPending as any).amount - (existingPending as any).paid_amount;
+      if (amount > remainingBalance) {
+        throw new Error(`Overpayment prevented: Cannot pay more than the remaining balance of ₹${remainingBalance}`);
+      }
+      
       const newPaidAmount = (existingPending as any).paid_amount + amount;
       const newStatus = newPaidAmount >= (existingPending as any).amount ? 'paid' : 'partial';
       
@@ -98,6 +115,15 @@ export function registerFeeHandlers(): void {
       VALUES (?, ?, ?, ?, ?, ?)
     `);
     const receiptInfo = receiptStmt.run(receiptNumber, (feeRecord as any).id, student_id, amount, payment_mode, payment_date);
+
+    // [NEW] Insert into fee_transactions for cloud synchronization
+    const studentName = data.student_name || 'Unknown Student';
+    const branchId = data.branch_id || 'UNKNOWN';
+    
+    db.prepare(`
+      INSERT INTO fee_transactions (branch_id, student_id, student_name, amount, payment_mode, receipt_no, payment_date, sync_status, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', datetime('now'), datetime('now'))
+    `).run(branchId, student_id, studentName, amount, payment_mode, receiptNumber, payment_date);
 
     return db.prepare(`
       SELECT r.*, s.full_name as student_name, s.student_id as student_code, c.name as course_name
@@ -156,5 +182,24 @@ export function registerFeeHandlers(): void {
       WHERE f.status = 'pending' AND f.due_date BETWEEN ? AND ?
       ORDER BY f.due_date ASC
     `).all(today, today, futureDateStr);
+  });
+
+  ipcMain.handle('fees:getHistory', (_event, branchIds: string[]) => {
+    // History is synced across branches via fee_transactions
+    if (!branchIds || branchIds.length === 0) return [];
+    
+    if (branchIds.includes('*')) {
+      return db.prepare(`
+        SELECT * FROM fee_transactions
+        ORDER BY created_at DESC
+      `).all();
+    } else {
+      const placeholders = branchIds.map(() => '?').join(',');
+      return db.prepare(`
+        SELECT * FROM fee_transactions
+        WHERE branch_id IN (${placeholders})
+        ORDER BY created_at DESC
+      `).all(...branchIds);
+    }
   });
 }

@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, Trash2, UserCog, Shield } from 'lucide-react';
+import { Plus, Trash2, UserCog, Shield, AlertTriangle } from 'lucide-react';
+import { useAuthStore } from '../../stores/useAuthStore';
 
 const UserManagementPage: React.FC = () => {
+  const { user } = useAuthStore();
   const [users, setUsers] = useState<any[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ username: '', password: '', role: 'admin', name: '' });
@@ -18,6 +20,18 @@ const UserManagementPage: React.FC = () => {
   };
 
   const handleDelete = async (id: number) => { await window.api.users.delete(id); loadData(); };
+
+  if (user?.role !== 'owner') {
+    return (
+      <div className="flex flex-col items-center justify-center h-[calc(100vh-200px)] animate-fade-in">
+        <AlertTriangle size={48} className="text-warning mb-4 opacity-80" />
+        <h2 className="text-xl font-semibold mb-2" style={{ color: 'var(--color-text-primary)' }}>Access Denied</h2>
+        <p className="text-sm text-center max-w-md" style={{ color: 'var(--color-text-secondary)' }}>
+          Only the Academy Owner has permission to view, create, or delete users.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-2xl mx-auto animate-fade-in space-y-6">
