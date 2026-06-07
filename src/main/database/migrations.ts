@@ -346,13 +346,13 @@ export function runMigrations(): void {
 
     db.prepare(
       "INSERT INTO users (username, password_hash, role, name, branch_id) VALUES ('owner', ?, 'owner', 'Owner', NULL)"
-    ).run(hash('owner123'));
+    ).run(hash('PFDA@Admin2026'));
     db.prepare(
       "INSERT INTO users (username, password_hash, role, name, branch_id) VALUES ('branch001', ?, 'branch_admin', 'Branch 001 Admin', '001')"
-    ).run(hash('branch001'));
+    ).run(hash('Branch001@2026'));
     db.prepare(
       "INSERT INTO users (username, password_hash, role, name, branch_id) VALUES ('branch002', ?, 'branch_admin', 'Branch 002 Admin', '002')"
-    ).run(hash('branch002'));
+    ).run(hash('Branch002@2026'));
   }
 
   // Restore old users from backup if upgrade happened

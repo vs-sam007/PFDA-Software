@@ -68,6 +68,11 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+select option {
+  background-color: var(--color-surface);
+  color: var(--color-text-primary);
+}
+
 #root {
   width: 100vw;
   height: 100vh;
