@@ -134,7 +134,7 @@ const DashboardPage: React.FC = () => {
   const quickActions = [
     { label: 'Add Student', icon: <UserPlus size={18} />, path: '/students/new', color: 'gradient-primary' },
     { label: 'Collect Fee', icon: <IndianRupee size={18} />, path: '/fees/collect', color: 'gradient-success' },
-    { label: 'Add Enquiry', icon: <Plus size={18} />, path: '/enquiries/new', color: 'gradient-info' },
+    { label: 'Add Enquiry', icon: <Plus size={18} />, path: '/enquiries', state: { openNewModal: true }, color: 'gradient-info' },
     { label: 'Mark Attendance', icon: <UserCheck size={18} />, path: '/student-attendance', color: 'gradient-warning' },
     { label: 'Generate Report', icon: <FileText size={18} />, path: '/reports', color: 'gradient-danger' },
   ];
@@ -191,7 +191,7 @@ const DashboardPage: React.FC = () => {
             {quickActions.map((action) => (
               <button
                 key={action.label}
-                onClick={() => navigate(action.path)}
+                onClick={() => navigate(action.path, { state: action.state })}
                 className={`${action.color} text-white px-4 py-2.5 rounded-xl flex items-center gap-2 text-sm font-medium transition-all duration-200 hover:opacity-90 hover:shadow-lg hover:-translate-y-0.5`}
               >
                 {action.icon}

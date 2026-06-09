@@ -1,6 +1,6 @@
 {
-  "name": "pfda software",
-  "productName": "pfda software",
+  "name": "pfda-software",
+  "productName": "PFDA-Software",
   "version": "1.0.0",
   "description": "My Electron application description",
   "main": ".vite/build/main.js",

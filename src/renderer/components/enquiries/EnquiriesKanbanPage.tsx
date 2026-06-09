@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { Plus, Search, MapPin, Phone, Calendar, AlertCircle, ArrowRight } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { authService } from '../../services/authService';
 import EnquiryFormModal from './EnquiryFormModal';
@@ -13,12 +13,20 @@ const STATUS_COLUMNS: EnquiryStatus[] = [
 const EnquiriesKanbanPage: React.FC = () => {
   const { user } = useAuthStore();
   const navigate = useNavigate();
+  const location = useLocation();
   const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   
-  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isFormOpen, setIsFormOpen] = useState(location.state?.openNewModal || false);
   const [editingEnquiry, setEditingEnquiry] = useState<Enquiry | null>(null);
+
+  useEffect(() => {
+    if (location.state?.openNewModal) {
+      setIsFormOpen(true);
+      navigate(location.pathname, { replace: true, state: {} });
+    }
+  }, [location.state, navigate, location.pathname]);
 
   const loadData = useCallback(async () => {
     if (!user) return;
