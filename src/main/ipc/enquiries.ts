@@ -28,7 +28,7 @@ export function registerEnquiryHandlers(): void {
       params.push(searchTerm, searchTerm, searchTerm, searchTerm);
     }
 
-    query += ' ORDER BY created_at DESC';
+    query += ' ORDER BY updated_at DESC LIMIT 500';
     return db.prepare(query).all(...params);
   });
 

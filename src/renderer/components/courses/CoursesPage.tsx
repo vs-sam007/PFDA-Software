@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Plus, Edit2, Trash2, BookOpen, Clock } from 'lucide-react';
-import type { Course, Batch } from '../../types';
+import type { Course, Batch, FeeType } from '../../types';
 
 const CoursesPage: React.FC = () => {
   const [courses, setCourses] = useState<Course[]>([]);
@@ -9,7 +9,7 @@ const CoursesPage: React.FC = () => {
   const [showBatchModal, setShowBatchModal] = useState(false);
   const [editingCourse, setEditingCourse] = useState<Course | null>(null);
   const [editingBatch, setEditingBatch] = useState<Batch | null>(null);
-  const [courseForm, setCourseForm] = useState({ name: '', description: '', fee_amount: 0, fee_type: 'monthly' as string, duration_months: 12 });
+  const [courseForm, setCourseForm] = useState({ name: '', description: '', fee_amount: 0, fee_type: 'monthly' as FeeType, duration_months: 12 });
   const [batchForm, setBatchForm] = useState({ name: '', course_id: 0, timing: '' });
 
   const loadData = async () => {
@@ -167,7 +167,7 @@ const CoursesPage: React.FC = () => {
               <div><label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Description</label><textarea value={courseForm.description} onChange={(e) => setCourseForm({ ...courseForm, description: e.target.value })} className="input-field min-h-[60px] resize-none" /></div>
               <div className="grid grid-cols-3 gap-3">
                 <div><label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Fee Amount</label><input type="number" value={courseForm.fee_amount} onChange={(e) => setCourseForm({ ...courseForm, fee_amount: Number(e.target.value) })} className="input-field" /></div>
-                <div><label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Fee Type</label><select value={courseForm.fee_type} onChange={(e) => setCourseForm({ ...courseForm, fee_type: e.target.value })} className="input-field"><option value="one_time">One Time</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="custom">Custom</option></select></div>
+                <div><label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Fee Type</label><select value={courseForm.fee_type} onChange={(e) => setCourseForm({ ...courseForm, fee_type: e.target.value as FeeType })} className="input-field"><option value="one_time">One Time</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="custom">Custom</option></select></div>
                 <div><label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Duration (Months)</label><input type="number" value={courseForm.duration_months} onChange={(e) => setCourseForm({ ...courseForm, duration_months: Number(e.target.value) })} className="input-field" /></div>
               </div>
             </div>

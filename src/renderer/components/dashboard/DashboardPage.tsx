@@ -91,7 +91,7 @@ const DashboardPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [user]);
 
   useEffect(() => { 
     loadData(); 
@@ -261,7 +261,7 @@ const DashboardPage: React.FC = () => {
               </div>
             ) : (
               recentActivity.filter(a => user?.role === 'owner' ? a.type === 'fee_collected' : true).map((activity, idx) => (
-                <div key={idx} className="flex items-center gap-3 py-2.5 px-2 rounded-lg hover:bg-surface-hover transition-colors">
+                <div key={`${activity.type}-${activity.created_at}-${idx}`} className="flex items-center gap-3 py-2.5 px-2 rounded-lg hover:bg-surface-hover transition-colors">
                   <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: 'var(--color-surface-elevated)' }}>
                     {getActivityIcon(activity.type)}
                   </div>

@@ -122,13 +122,7 @@ const PremiumAnalyticsDashboard: React.FC = () => {
     document.body.removeChild(link);
   };
 
-  if (!data) {
-    return (
-      <div className="flex items-center justify-center h-full">
-        <div className="w-8 h-8 border-4 border-primary rounded-full animate-spin" style={{ borderTopColor: 'transparent' }} />
-      </div>
-    );
-  }
+
 
   // Helper for KPI Cards
   const renderKPICard = (title: string, value: string | number, prev: number, icon: React.ReactNode, type: 'currency' | 'number' | 'percent' = 'number', reverseColor = false) => {
@@ -161,6 +155,59 @@ const PremiumAnalyticsDashboard: React.FC = () => {
       </div>
     );
   };
+
+  const revenueTrendChart = useMemo(() => {
+    if (!data) return null;
+    return (
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={data.revenue.trend}>
+          <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.1} vertical={false} />
+          <XAxis dataKey="date" stroke="var(--color-text-secondary)" fontSize={12} tickMargin={10} />
+          <YAxis stroke="var(--color-text-secondary)" fontSize={12} tickFormatter={(v) => `₹${v/1000}k`} />
+          <Tooltip formatter={(value) => formatCurrency(value as number)} />
+          <Line type="monotone" dataKey="revenue" stroke="#3b82f6" strokeWidth={3} dot={{ r: 4 }} activeDot={{ r: 6 }} />
+        </LineChart>
+      </ResponsiveContainer>
+    );
+  }, [data?.revenue?.trend]);
+
+  const collectionStatusChart = useMemo(() => {
+    if (!data) return null;
+    return (
+      <ResponsiveContainer width="100%" height="100%">
+        <PieChart>
+          <Pie data={data.revenue.statusCollection} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={60} outerRadius={100} paddingAngle={5}>
+            {data.revenue.statusCollection.map((_: any, idx: number) => <Cell key={idx} fill={COLORS[idx % COLORS.length]} />)}
+          </Pie>
+          <Tooltip />
+          <Legend />
+        </PieChart>
+      </ResponsiveContainer>
+    );
+  }, [data?.revenue?.statusCollection]);
+
+  const studentsByCourseChart = useMemo(() => {
+    if (!data) return null;
+    return (
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={data.students.byCourse} layout="vertical" margin={{ left: 40 }}>
+          <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.1} horizontal={false} />
+          <XAxis type="number" stroke="var(--color-text-secondary)" />
+          <YAxis type="category" dataKey="name" stroke="var(--color-text-secondary)" fontSize={12} width={100} />
+          <Tooltip />
+          <Bar dataKey="value" fill="#8b5cf6" radius={[0, 4, 4, 0]} />
+        </BarChart>
+      </ResponsiveContainer>
+    );
+  }, [data?.students?.byCourse]);
+
+  if (!data) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <div className="w-8 h-8 border-4 border-primary rounded-full animate-spin" style={{ borderTopColor: 'transparent' }} />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 pb-10 animate-fade-in print-container">
@@ -241,30 +288,14 @@ const PremiumAnalyticsDashboard: React.FC = () => {
         <div className="card p-5 col-span-1 lg:col-span-2 flex flex-col">
           <h3 className="font-semibold mb-4" style={{ color: 'var(--color-text-primary)' }}>Revenue Trend</h3>
           <div className="flex-1 min-h-[300px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={data.revenue.trend}>
-                <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.1} vertical={false} />
-                <XAxis dataKey="date" stroke="var(--color-text-secondary)" fontSize={12} tickMargin={10} />
-                <YAxis stroke="var(--color-text-secondary)" fontSize={12} tickFormatter={(v) => `₹${v/1000}k`} />
-                <Tooltip formatter={(value) => formatCurrency(value as number)} />
-                <Line type="monotone" dataKey="revenue" stroke="#3b82f6" strokeWidth={3} dot={{ r: 4 }} activeDot={{ r: 6 }} />
-              </LineChart>
-            </ResponsiveContainer>
+            {revenueTrendChart}
           </div>
         </div>
 
         <div className="card p-5 flex flex-col">
           <h3 className="font-semibold mb-4" style={{ color: 'var(--color-text-primary)' }}>Collection Status</h3>
           <div className="flex-1 min-h-[300px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie data={data.revenue.statusCollection} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={60} outerRadius={100} paddingAngle={5}>
-                  {data.revenue.statusCollection.map((_: any, idx: number) => <Cell key={idx} fill={COLORS[idx % COLORS.length]} />)}
-                </Pie>
-                <Tooltip />
-                <Legend />
-              </PieChart>
-            </ResponsiveContainer>
+            {collectionStatusChart}
           </div>
         </div>
       </div>
@@ -275,15 +306,7 @@ const PremiumAnalyticsDashboard: React.FC = () => {
         <div className="card p-5 flex flex-col">
           <h3 className="font-semibold mb-4" style={{ color: 'var(--color-text-primary)' }}>Students by Course</h3>
           <div className="flex-1 min-h-[300px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.students.byCourse} layout="vertical" margin={{ left: 40 }}>
-                <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.1} horizontal={false} />
-                <XAxis type="number" stroke="var(--color-text-secondary)" />
-                <YAxis type="category" dataKey="name" stroke="var(--color-text-secondary)" fontSize={12} width={100} />
-                <Tooltip />
-                <Bar dataKey="value" fill="#8b5cf6" radius={[0, 4, 4, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+            {studentsByCourseChart}
           </div>
         </div>
 

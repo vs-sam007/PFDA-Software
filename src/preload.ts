@@ -39,6 +39,8 @@ contextBridge.exposeInMainWorld('api', {
     getAll: (filters?: any) => ipcRenderer.invoke('fees:getAll', filters),
     collect: (data: any) => ipcRenderer.invoke('fees:collect', data),
     getReceipt: (id: number) => ipcRenderer.invoke('fees:getReceipt', id),
+    getLatestReceiptForFee: (feeRecordId: number) => ipcRenderer.invoke('fees:getLatestReceiptForFee', feeRecordId),
+    getReceiptByNo: (receiptNo: string) => ipcRenderer.invoke('fees:getReceiptByNo', receiptNo),
     getDefaulters: () => ipcRenderer.invoke('fees:getDefaulters'),
     getDueSoon: (days: number) => ipcRenderer.invoke('fees:getDueSoon', days),
     createFeeRecord: (data: any) => ipcRenderer.invoke('fees:createFeeRecord', data),

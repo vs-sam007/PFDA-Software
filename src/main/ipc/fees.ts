@@ -4,7 +4,7 @@ import { getDatabase } from '../database/connection';
 export function registerFeeHandlers(): void {
   const db = getDatabase();
 
-  ipcMain.handle('fees:getAll', (_event, filters?: { student_id?: number; status?: string }) => {
+  ipcMain.handle('fees:getAll', (_event, filters?: { student_id?: number; status?: string; branchIds?: string[] }) => {
     let query = `
       SELECT f.*, s.full_name as student_name, s.student_id as student_code, c.name as course_name
       FROM fee_records f
@@ -21,6 +21,14 @@ export function registerFeeHandlers(): void {
     if (filters?.status) {
       query += ' AND f.status = ?';
       params.push(filters.status);
+    }
+
+    if (filters?.branchIds && filters.branchIds.length > 0) {
+      if (!filters.branchIds.includes('*')) {
+        const placeholders = filters.branchIds.map(() => '?').join(',');
+        query += ` AND s.branch_id IN (${placeholders})`;
+        params.push(...filters.branchIds);
+      }
     }
 
     query += ' ORDER BY f.due_date DESC';
@@ -51,7 +59,7 @@ export function registerFeeHandlers(): void {
   });
 
   ipcMain.handle('fees:collect', (_event, data: any) => {
-    const { student_id, fee_record_id, amount, payment_mode, payment_date, due_date, remarks } = data;
+    const { student_id, fee_record_id, amount, total_fee, payment_mode, payment_date, due_date, remarks, installments, next_installment_date } = data;
 
     if (amount <= 0) {
       throw new Error('Payment amount must be greater than zero.');
@@ -78,21 +86,60 @@ export function registerFeeHandlers(): void {
       }
       
       const newPaidAmount = (existingPending as any).paid_amount + amount;
-      const newStatus = newPaidAmount >= (existingPending as any).amount ? 'paid' : 'partial';
       
-      db.prepare(`
-        UPDATE fee_records SET paid_amount = ?, payment_mode = ?, payment_date = ?, status = ?, remarks = ?
-        WHERE id = ?
-      `).run(newPaidAmount, payment_mode, payment_date, newStatus, remarks || '', (existingPending as any).id);
+      if (installments > 0 && amount < remainingBalance) {
+        // Adjust existing record to be fully paid with what was paid so far
+        db.prepare(`
+          UPDATE fee_records SET amount = ?, paid_amount = ?, payment_mode = ?, payment_date = ?, status = 'paid', remarks = ?
+          WHERE id = ?
+        `).run(newPaidAmount, newPaidAmount, payment_mode, payment_date, remarks || '', (existingPending as any).id);
+        
+        // Generate future installments
+        const remainingToSplit = remainingBalance - amount;
+        const instAmount = remainingToSplit / installments;
+        let currentDate = new Date(next_installment_date || due_date);
+        
+        for (let i = 0; i < installments; i++) {
+          db.prepare(`
+            INSERT INTO fee_records (student_id, amount, paid_amount, payment_mode, payment_date, due_date, status, remarks)
+            VALUES (?, ?, 0, NULL, NULL, ?, 'pending', '')
+          `).run(student_id, instAmount, currentDate.toISOString().split('T')[0]);
+          currentDate.setMonth(currentDate.getMonth() + 1);
+        }
+      } else {
+        const newStatus = newPaidAmount >= (existingPending as any).amount ? 'paid' : 'partial';
+        db.prepare(`
+          UPDATE fee_records SET paid_amount = ?, payment_mode = ?, payment_date = ?, status = ?, remarks = ?
+          WHERE id = ?
+        `).run(newPaidAmount, payment_mode, payment_date, newStatus, remarks || '', (existingPending as any).id);
+      }
       
       feeRecord = db.prepare('SELECT * FROM fee_records WHERE id = ?').get((existingPending as any).id);
     } else {
+      // New fee record
+      const feeAmountForCurrent = (installments > 0 && total_fee > amount) ? amount : total_fee;
+      const statusForCurrent = (amount >= feeAmountForCurrent) ? 'paid' : 'partial';
+      
       const stmt = db.prepare(`
         INSERT INTO fee_records (student_id, amount, paid_amount, payment_mode, payment_date, due_date, status, remarks)
-        VALUES (?, ?, ?, ?, ?, ?, 'paid', ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       `);
-      const info = stmt.run(student_id, amount, amount, payment_mode, payment_date, due_date, remarks || '');
+      const info = stmt.run(student_id, feeAmountForCurrent, amount, payment_mode, payment_date, due_date, statusForCurrent, remarks || '');
       feeRecord = db.prepare('SELECT * FROM fee_records WHERE id = ?').get(info.lastInsertRowid);
+      
+      if (installments > 0 && total_fee > amount) {
+        const remainingToSplit = total_fee - amount;
+        const instAmount = remainingToSplit / installments;
+        let currentDate = new Date(next_installment_date || due_date);
+        
+        for (let i = 0; i < installments; i++) {
+          db.prepare(`
+            INSERT INTO fee_records (student_id, amount, paid_amount, payment_mode, payment_date, due_date, status, remarks)
+            VALUES (?, ?, 0, NULL, NULL, ?, 'pending', '')
+          `).run(student_id, instAmount, currentDate.toISOString().split('T')[0]);
+          currentDate.setMonth(currentDate.getMonth() + 1);
+        }
+      }
     }
 
     // Generate receipt
@@ -137,7 +184,7 @@ export function registerFeeHandlers(): void {
   ipcMain.handle('fees:getReceipt', (_event, id: number) => {
     return db.prepare(`
       SELECT r.*, s.full_name as student_name, s.student_id as student_code, c.name as course_name,
-             s.mobile as student_mobile, s.father_name
+             s.mobile as student_mobile, s.father_name, s.branch_id
       FROM receipts r
       JOIN students s ON r.student_id = s.id
       LEFT JOIN courses c ON s.course_id = c.id
@@ -145,7 +192,24 @@ export function registerFeeHandlers(): void {
     `).get(id);
   });
 
-  ipcMain.handle('fees:getDefaulters', () => {
+  ipcMain.handle('fees:getLatestReceiptForFee', (_event, feeRecordId: number) => {
+    return db.prepare(`
+      SELECT r.id
+      FROM receipts r
+      WHERE r.fee_record_id = ?
+      ORDER BY r.id DESC LIMIT 1
+    `).get(feeRecordId);
+  });
+
+  ipcMain.handle('fees:getReceiptByNo', (_event, receiptNo: string) => {
+    return db.prepare(`
+      SELECT r.id
+      FROM receipts r
+      WHERE r.receipt_number = ?
+    `).get(receiptNo);
+  });
+
+  ipcMain.handle('fees:getDefaulters', (_event, filters?: { branchIds?: string[] }) => {
     const today = new Date().toISOString().split('T')[0];
     
     // Update overdue status
@@ -154,7 +218,7 @@ export function registerFeeHandlers(): void {
       WHERE status = 'pending' AND due_date < ?
     `).run(today);
 
-    return db.prepare(`
+    let query = `
       SELECT f.*, s.full_name as student_name, s.student_id as student_code, s.mobile as student_mobile,
              c.name as course_name,
              CAST(julianday(?) - julianday(f.due_date) AS INTEGER) as days_overdue
@@ -162,8 +226,19 @@ export function registerFeeHandlers(): void {
       JOIN students s ON f.student_id = s.id
       LEFT JOIN courses c ON s.course_id = c.id
       WHERE f.status = 'overdue'
-      ORDER BY f.due_date ASC
-    `).all(today);
+    `;
+    const params: any[] = [today];
+
+    if (filters?.branchIds && filters.branchIds.length > 0) {
+      if (!filters.branchIds.includes('*')) {
+        const placeholders = filters.branchIds.map(() => '?').join(',');
+        query += ` AND s.branch_id IN (${placeholders})`;
+        params.push(...filters.branchIds);
+      }
+    }
+
+    query += ' ORDER BY f.due_date ASC';
+    return db.prepare(query).all(...params);
   });
 
   ipcMain.handle('fees:getDueSoon', (_event, days: number) => {

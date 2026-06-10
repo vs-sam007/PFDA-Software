@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Printer, ArrowLeft, Download } from 'lucide-react';
+import { formatDate } from '../../utils/formatDate';
 import type { Receipt } from '../../types';
 
 const ReceiptPrinter: React.FC = () => {
@@ -43,6 +44,9 @@ const ReceiptPrinter: React.FC = () => {
           <ArrowLeft size={16} /> Back
         </button>
         <div className="flex gap-3">
+          <button onClick={handlePrint} className="btn-secondary flex items-center gap-2">
+            <Download size={16} /> Download
+          </button>
           <button onClick={handlePrint} className="btn-primary flex items-center gap-2">
             <Printer size={16} /> Print Receipt
           </button>
@@ -53,15 +57,30 @@ const ReceiptPrinter: React.FC = () => {
       <div className="card p-10 bg-white text-black min-h-[500px] shadow-lg print:shadow-none print:p-0 print:m-0 print:border-0" id="receipt-print-area">
         <div className="border-b-2 border-gray-200 pb-6 mb-8 flex justify-between items-start">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight text-gray-900">PFDA ACADEMY</h1>
-            <p className="text-gray-500 mt-1">Excellence in Education</p>
-            <p className="text-sm text-gray-500 mt-2">123 Education Lane, Learning City</p>
-            <p className="text-sm text-gray-500">Contact: +91 9876543210 | info@pfda.com</p>
+            <h1 className="text-3xl font-bold tracking-tight text-gray-900">Pathfinder Defence Academy</h1>
+            <p className="text-sm text-gray-500 mt-2">
+              {receipt.branch_id === '002' ? (
+                <>
+                  Uma Krishna Complex, 628/52B,<br />
+                  Murari Nagar, Shakti Nagar,<br />
+                  Indira Nagar, Lucknow – 226016
+                </>
+              ) : (
+                <>
+                  3rd Floor, KSM Plaza,<br />
+                  826-Sneh Nagar Mod, Opposite Hero Showroom,<br />
+                  Singar Nagar, Alambagh, Lucknow - 226005
+                </>
+              )}
+            </p>
+            <p className="text-sm text-gray-500 mt-1">
+              Contact: {receipt.branch_id === '002' ? '+91 81150 11771' : '+91 7505188009'}
+            </p>
           </div>
           <div className="text-right">
             <h2 className="text-4xl font-black text-gray-200 tracking-wider">RECEIPT</h2>
             <p className="text-lg font-mono font-medium text-gray-900 mt-2">{receipt.receipt_number}</p>
-            <p className="text-gray-500 text-sm mt-1">Date: {receipt.payment_date}</p>
+            <p className="text-gray-500 text-sm mt-1">Date: {formatDate(receipt.payment_date)}</p>
           </div>
         </div>
 
@@ -81,7 +100,7 @@ const ReceiptPrinter: React.FC = () => {
               </div>
               <div className="flex justify-between pt-2">
                 <span className="text-gray-600 font-medium">Total Amount Received</span>
-                <span className="text-xl font-bold text-gray-900">₹{receipt.amount.toLocaleString('en-IN')}</span>
+                <span className="text-xl font-bold text-gray-900">₹{(receipt.amount || 0).toLocaleString('en-IN')}</span>
               </div>
             </div>
           </div>

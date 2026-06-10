@@ -49,6 +49,8 @@ export interface Student {
   mother_name: string;
   mobile: string;
   alternate_mobile: string;
+  alternate_mobile_relation: string;
+  attempts: number;
   email: string;
   address: string;
   dob: string;
@@ -75,6 +77,8 @@ export interface StudentFormData {
   mother_name: string;
   mobile: string;
   alternate_mobile: string;
+  alternate_mobile_relation: string;
+  attempts: number;
   email: string;
   address: string;
   dob: string;
@@ -142,6 +146,7 @@ export interface Receipt {
   payment_mode?: PaymentMode;
   payment_date: string;
   created_at: string;
+  branch_id?: string;
 }
 
 // ---- Teachers ----
@@ -397,10 +402,12 @@ export interface ElectronAPI {
 
   // Fees
   fees: {
-    getAll: (filters?: { student_id?: number; status?: string }) => Promise<FeeRecord[]>;
+    getAll: (filters?: { student_id?: number; status?: string; branchIds?: string[] }) => Promise<FeeRecord[]>;
     collect: (data: FeeCollectionData & { branch_id?: string; student_name?: string }) => Promise<Receipt>;
     getReceipt: (id: number) => Promise<Receipt | null>;
-    getDefaulters: () => Promise<FeeRecord[]>;
+    getLatestReceiptForFee: (feeRecordId: number) => Promise<{ id: number } | undefined>;
+    getReceiptByNo: (receiptNo: string) => Promise<{ id: number } | undefined>;
+    getDefaulters: (filters?: { branchIds?: string[] }) => Promise<FeeRecord[]>;
     getDueSoon: (days: number) => Promise<FeeRecord[]>;
     createFeeRecord: (data: Partial<FeeRecord>) => Promise<FeeRecord>;
     getHistory: (branchIds: string[]) => Promise<FeeTransaction[]>;

@@ -3,7 +3,7 @@ import { UserCheck, Check, X, Clock, Calendar, Users as UsersIcon, CheckCircle2,
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { authService } from '../../services/authService';
-import type { Student, Batch, AttendanceStats, AttendanceRecord } from '../../types';
+import type { Student, Batch, AttendanceStats, AttendanceRecord, AttendanceStatus } from '../../types';
 
 const StudentAttendancePage: React.FC = () => {
   const { user } = useAuthStore();
@@ -76,7 +76,7 @@ const StudentAttendancePage: React.FC = () => {
           branch_id: student?.branch_id || user.branch_id || '001',
           batch_id: selectedBatch,
           attendance_date: date,
-          status,
+          status: status as AttendanceStatus,
           remarks: ''
         };
       });

@@ -51,10 +51,10 @@ export function registerSyncHandlers(): void {
   // Get fee transactions by branch (for dashboard)
   ipcMain.handle('sync:getFeeTransactionsByBranch', (_event, branchIds: string[]) => {
     if (branchIds.includes('*')) {
-      return db.prepare('SELECT * FROM fee_transactions ORDER BY created_at DESC').all();
+      return db.prepare('SELECT * FROM fee_transactions ORDER BY created_at DESC LIMIT 500').all();
     }
     const placeholders = branchIds.map(() => '?').join(', ');
-    return db.prepare(`SELECT * FROM fee_transactions WHERE branch_id IN (${placeholders}) ORDER BY created_at DESC`).all(...branchIds);
+    return db.prepare(`SELECT * FROM fee_transactions WHERE branch_id IN (${placeholders}) ORDER BY created_at DESC LIMIT 500`).all(...branchIds);
   });
 
   // Get branch-wise revenue

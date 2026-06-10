@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { ArrowLeft, Save, IndianRupee } from 'lucide-react';
 import { useAuthStore } from '../../stores/useAuthStore';
-import type { Student, Branch } from '../../types';
+import { authService } from '../../services/authService';
+import type { Student, Branch, PaymentMode } from '../../types';
 
 const FeeCollectionForm: React.FC = () => {
   const { user } = useAuthStore();
@@ -13,23 +14,36 @@ const FeeCollectionForm: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<any>(null);
+  const [studentSearch, setStudentSearch] = useState('');
   const [form, setForm] = useState({
     fee_record_id: location.state?.feeRecord?.id || 0,
     student_id: location.state?.feeRecord?.student_id || 0,
     amount: location.state?.feeRecord ? (location.state.feeRecord.amount - location.state.feeRecord.paid_amount) : 0,
-    payment_mode: 'cash' as string,
+    payment_mode: 'cash' as PaymentMode,
     payment_date: new Date().toISOString().split('T')[0],
     due_date: location.state?.feeRecord?.due_date || new Date().toISOString().split('T')[0], 
     remarks: '',
-    branch_id: user?.role === 'owner' ? '' : (user?.branch_id || '')
+    branch_id: user?.role === 'owner' ? '' : (user?.branch_id || ''),
+    total_fee: location.state?.feeRecord?.amount || 0,
+    installments: 0,
+    next_installment_date: ''
   });
 
   useEffect(() => {
-    window.api.students.getAll({ status: 'active' }).then(setStudents);
+    if (!user) return;
+    const branchIds = authService.getBranchPermissions(user).view;
+    
+    window.api.students.getAll({ status: 'active', branchIds }).then(data => {
+      setStudents(data);
+      if (location.state?.feeRecord?.student_id) {
+        const s = data.find((x: any) => x.id === location.state.feeRecord.student_id);
+        if (s) setStudentSearch(`${s.full_name} (${s.student_id})`);
+      }
+    });
     if (user?.role === 'owner') {
       window.api.sync.getBranches().then(setBranches);
     }
-  }, [user]);
+  }, [user, location.state]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -78,7 +92,7 @@ const FeeCollectionForm: React.FC = () => {
           <div className="flex gap-3 justify-center">
             <button onClick={() => navigate('/fees/print', { state: { receiptId: receipt.id } })} className="btn-secondary">Print Receipt</button>
             <button onClick={() => navigate('/fees')} className="btn-secondary">Back to Fees</button>
-            <button onClick={() => { setReceipt(null); setForm({ ...form, student_id: 0, amount: 0, remarks: '' }); }} className="btn-primary">Collect Another</button>
+            <button onClick={() => { setReceipt(null); setForm({ ...form, student_id: 0, amount: 0, total_fee: 0, remarks: '', installments: 0 }); }} className="btn-primary">Collect Another</button>
           </div>
         </div>
       </div>
@@ -111,19 +125,36 @@ const FeeCollectionForm: React.FC = () => {
         )}
         <div>
           <label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Student *</label>
-          <select required disabled={!!form.fee_record_id} value={form.student_id} onChange={(e) => setForm({ ...form, student_id: Number(e.target.value) })} className="input-field disabled:opacity-50">
-            <option value={0}>Select Student</option>
-            {students.map(s => <option key={s.id} value={s.id}>{s.full_name} ({s.student_id})</option>)}
-          </select>
+          <input 
+            list="student-list"
+            required
+            disabled={!!form.fee_record_id}
+            value={studentSearch}
+            placeholder="Search by name or ID..."
+            onChange={(e) => {
+              const val = e.target.value;
+              setStudentSearch(val);
+              const matchedStudent = students.find(s => `${s.full_name} (${s.student_id})` === val);
+              setForm({ ...form, student_id: matchedStudent ? matchedStudent.id : 0 });
+            }}
+            className="input-field disabled:opacity-50 w-full"
+          />
+          <datalist id="student-list">
+            {students.map(s => <option key={s.id} value={`${s.full_name} (${s.student_id})`} />)}
+          </datalist>
         </div>
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Amount (₹) *</label>
-            <input type="number" required min={1} value={form.amount || ''} onChange={(e) => setForm({ ...form, amount: Number(e.target.value) })} className="input-field" placeholder="Enter amount" />
+            <label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Total Fee (₹) *</label>
+            <input type="number" required min={1} value={form.total_fee || ''} onChange={(e) => setForm({ ...form, total_fee: Number(e.target.value) })} className="input-field" disabled={!!form.fee_record_id} placeholder="Total course fee" />
+          </div>
+          <div>
+            <label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Amount Paying Now (₹) *</label>
+            <input type="number" required min={1} value={form.amount || ''} onChange={(e) => setForm({ ...form, amount: Number(e.target.value) })} className="input-field" placeholder="Amount being paid" />
           </div>
           <div>
             <label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Payment Mode *</label>
-            <select value={form.payment_mode} onChange={(e) => setForm({ ...form, payment_mode: e.target.value })} className="input-field">
+            <select value={form.payment_mode} onChange={(e) => setForm({ ...form, payment_mode: e.target.value as PaymentMode })} className="input-field">
               <option value="cash">Cash</option>
               <option value="upi">UPI</option>
               <option value="bank_transfer">Bank Transfer</option>
@@ -137,6 +168,18 @@ const FeeCollectionForm: React.FC = () => {
             <label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Due Date</label>
             <input type="date" disabled={!!form.fee_record_id} required value={form.due_date} onChange={(e) => setForm({ ...form, due_date: e.target.value })} className="input-field disabled:opacity-50" />
           </div>
+        </div>
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>No. of Future Installments</label>
+            <input type="number" min={0} value={form.installments} onChange={(e) => setForm({ ...form, installments: parseInt(e.target.value) || 0 })} className="input-field" placeholder="0 for fully paid" />
+          </div>
+          {form.installments > 0 && (
+            <div>
+              <label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Next Installment Date</label>
+              <input type="date" required value={form.next_installment_date} onChange={(e) => setForm({ ...form, next_installment_date: e.target.value })} className="input-field" />
+            </div>
+          )}
         </div>
         <div>
           <label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Remarks</label>

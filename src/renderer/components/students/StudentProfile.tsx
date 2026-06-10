@@ -74,7 +74,8 @@ const StudentProfile: React.FC = () => {
               { icon: <Hash size={16} />, label: "Father's Name", value: student.father_name },
               { icon: <Hash size={16} />, label: "Mother's Name", value: student.mother_name },
               { icon: <Calendar size={16} />, label: 'Date of Birth', value: student.dob },
-              { icon: <Hash size={16} />, label: 'Aadhaar', value: student.aadhaar },
+              { icon: <Hash size={16} />, label: 'Aadhaar', value: student.aadhaar ? student.aadhaar.replace(/(.{4})/g, '$1-').slice(0, -1) : '' },
+              { icon: <BookOpen size={16} />, label: 'Number of Attempts', value: student.attempts?.toString() || '1' },
             ].map((item, i) => (
               <div key={i} className="flex items-center gap-3">
                 <span style={{ color: 'var(--color-text-secondary)' }}>{item.icon}</span>
@@ -91,9 +92,8 @@ const StudentProfile: React.FC = () => {
           <h3 className="text-sm font-semibold" style={{ color: 'var(--color-text-primary)' }}>Contact Details</h3>
           <div className="space-y-3">
             {[
-              { icon: <Phone size={16} />, label: 'Mobile', value: student.mobile },
-              { icon: <Phone size={16} />, label: 'Alternate', value: student.alternate_mobile },
-              { icon: <Mail size={16} />, label: 'Email', value: student.email },
+              { icon: <Phone size={16} />, label: 'Student Mobile Number', value: student.mobile },
+              { icon: <Phone size={16} />, label: `Alternate (${student.alternate_mobile_relation || 'Other'})`, value: student.alternate_mobile },
               { icon: <MapPin size={16} />, label: 'Address', value: student.address },
             ].map((item, i) => (
               <div key={i} className="flex items-center gap-3">
@@ -127,16 +127,16 @@ const StudentProfile: React.FC = () => {
           <div className="space-y-2">
             <div className="flex justify-between">
               <span className="text-white/70 text-sm">Total Fee</span>
-              <span className="font-medium">₹{student.fees.reduce((acc, f) => acc + f.amount, 0).toLocaleString()}</span>
+              <span className="font-medium">₹{(student.fees || []).reduce((acc, f) => acc + f.amount, 0).toLocaleString()}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-white/70 text-sm">Paid</span>
-              <span className="font-medium">₹{student.fees.reduce((acc, f) => acc + f.paid_amount, 0).toLocaleString()}</span>
+              <span className="font-medium">₹{(student.fees || []).reduce((acc, f) => acc + f.paid_amount, 0).toLocaleString()}</span>
             </div>
             <div className="flex justify-between pt-2 border-t border-white/20">
               <span className="text-white/90 font-medium">Pending Dues</span>
               <span className="font-bold text-lg">
-                ₹{student.fees.reduce((acc, f) => acc + (f.amount - f.paid_amount), 0).toLocaleString()}
+                ₹{(student.fees || []).reduce((acc, f) => acc + (f.amount - f.paid_amount), 0).toLocaleString()}
               </span>
             </div>
           </div>
@@ -150,27 +150,27 @@ const StudentProfile: React.FC = () => {
             <h3 className="font-semibold" style={{ color: 'var(--color-text-primary)' }}>Attendance</h3>
           </div>
           <div className="flex items-end gap-2 mb-4">
-            <span className={`text-4xl font-bold ${student.attendanceSummary.percentage < 60 ? 'text-danger' : student.attendanceSummary.percentage < 75 ? 'text-warning' : ''}`} style={{ color: student.attendanceSummary.percentage >= 75 ? 'var(--color-text-primary)' : undefined }}>{student.attendanceSummary.percentage}%</span>
+            <span className={`text-4xl font-bold ${(student.attendanceSummary?.percentage ?? 0) < 60 ? 'text-danger' : (student.attendanceSummary?.percentage ?? 0) < 75 ? 'text-warning' : ''}`} style={{ color: (student.attendanceSummary?.percentage ?? 0) >= 75 ? 'var(--color-text-primary)' : undefined }}>{student.attendanceSummary?.percentage ?? 0}%</span>
             <span className="text-sm pb-1" style={{ color: 'var(--color-text-secondary)' }}>Overall</span>
           </div>
           
           <div className="space-y-1 mt-2">
             <div className="flex justify-between text-xs">
-              <span style={{ color: 'var(--color-text-secondary)' }}>Total Classes: {student.attendanceSummary.total}</span>
+              <span style={{ color: 'var(--color-text-secondary)' }}>Total Classes: {student.attendanceSummary?.total ?? 0}</span>
             </div>
             <div className="flex justify-between text-xs">
-              <span className="text-success">Present: {student.attendanceSummary.present}</span>
-              <span className="text-danger">Absent: {student.attendanceSummary.absent}</span>
+              <span className="text-success">Present: {student.attendanceSummary?.present ?? 0}</span>
+              <span className="text-danger">Absent: {student.attendanceSummary?.absent ?? 0}</span>
             </div>
             <div className="flex justify-between text-xs">
-              <span className="text-warning">Leave: {student.attendanceSummary.leave}</span>
-              <span className="text-info">Late: {student.attendanceSummary.late}</span>
+              <span className="text-warning">Leave: {student.attendanceSummary?.leave ?? 0}</span>
+              <span className="text-info">Late: {student.attendanceSummary?.late ?? 0}</span>
             </div>
           </div>
           
-          {student.attendanceSummary.percentage < 60 ? (
+          {(student.attendanceSummary?.percentage ?? 0) < 60 ? (
             <div className="mt-3 px-3 py-1.5 rounded bg-danger/10 text-danger text-xs font-medium text-center">Critical Attendance Level</div>
-          ) : student.attendanceSummary.percentage < 75 ? (
+          ) : (student.attendanceSummary?.percentage ?? 0) < 75 ? (
             <div className="mt-3 px-3 py-1.5 rounded bg-warning/10 text-warning text-xs font-medium text-center">Warning: Below 75%</div>
           ) : null}
         </div>
@@ -205,10 +205,10 @@ const StudentProfile: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {student.transactions.length === 0 ? (
+                  {(student.transactions || []).length === 0 ? (
                     <tr><td colSpan={3} className="px-6 py-8 text-center text-sm" style={{ color: 'var(--color-text-secondary)' }}>No transactions found</td></tr>
                   ) : (
-                    student.transactions.map((t, idx) => (
+                    (student.transactions || []).map((t, idx) => (
                       <tr key={idx} className="border-b last:border-0" style={{ borderColor: 'var(--color-border)' }}>
                         <td className="px-6 py-3 text-sm" style={{ color: 'var(--color-text-primary)' }}>{t.payment_date}</td>
                         <td className="px-6 py-3 text-sm" style={{ color: 'var(--color-text-primary)' }}>

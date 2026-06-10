@@ -35,6 +35,18 @@ export function runMigrations(): void {
         console.log('[Migrations] Adding branch_id column to students table...');
         db.exec("ALTER TABLE students ADD COLUMN branch_id TEXT");
       }
+      
+      const hasAlternateRelation = studentsTableInfo.some(col => col.name === 'alternate_mobile_relation');
+      const hasAttempts = studentsTableInfo.some(col => col.name === 'attempts');
+
+      if (!hasAlternateRelation) {
+        console.log('[Migrations] Adding alternate_mobile_relation column to students table...');
+        db.exec("ALTER TABLE students ADD COLUMN alternate_mobile_relation TEXT NOT NULL DEFAULT ''");
+      }
+      if (!hasAttempts) {
+        console.log('[Migrations] Adding attempts column to students table...');
+        db.exec("ALTER TABLE students ADD COLUMN attempts INTEGER NOT NULL DEFAULT 1");
+      }
     }
   } catch (err) {
     console.log('[Migrations] Students table column addition skipped:', (err as Error).message);
@@ -114,6 +126,8 @@ export function runMigrations(): void {
       mother_name TEXT NOT NULL DEFAULT '',
       mobile TEXT NOT NULL DEFAULT '',
       alternate_mobile TEXT NOT NULL DEFAULT '',
+      alternate_mobile_relation TEXT NOT NULL DEFAULT '',
+      attempts INTEGER NOT NULL DEFAULT 1,
       email TEXT NOT NULL DEFAULT '',
       address TEXT NOT NULL DEFAULT '',
       dob TEXT NOT NULL DEFAULT '',
@@ -234,6 +248,12 @@ export function runMigrations(): void {
       FOREIGN KEY (enquiry_id) REFERENCES enquiries(id) ON DELETE CASCADE
     );
 
+    -- Create Indexes for Performance Optimization
+    CREATE INDEX IF NOT EXISTS idx_students_branch_status ON students(branch_id, status);
+    CREATE INDEX IF NOT EXISTS idx_students_joining_date ON students(joining_date);
+    CREATE INDEX IF NOT EXISTS idx_attendance_date ON attendance(attendance_date, branch_id);
+    CREATE INDEX IF NOT EXISTS idx_enquiries_status ON enquiries(status, branch_id);
+    
     -- Notifications
     CREATE TABLE IF NOT EXISTS notifications (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -282,6 +302,8 @@ export function runMigrations(): void {
     );
 
     -- Create indexes for performance
+    CREATE INDEX IF NOT EXISTS idx_fee_tx_date ON fee_transactions(payment_date, branch_id);
+    CREATE INDEX IF NOT EXISTS idx_fee_tx_created ON fee_transactions(created_at);
     CREATE INDEX IF NOT EXISTS idx_students_course ON students(course_id);
     CREATE INDEX IF NOT EXISTS idx_students_batch ON students(batch_id);
     CREATE INDEX IF NOT EXISTS idx_students_status ON students(status);

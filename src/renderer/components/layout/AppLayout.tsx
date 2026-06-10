@@ -1,9 +1,12 @@
 import React from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Header from './Header';
+import ErrorBoundary from './ErrorBoundary';
 
 const AppLayout: React.FC = () => {
+  const location = useLocation();
+
   return (
     <div className="flex h-screen w-screen overflow-hidden" style={{ background: 'var(--color-background)' }}>
       {/* Sidebar */}
@@ -16,7 +19,9 @@ const AppLayout: React.FC = () => {
 
         {/* Page Content */}
         <main className="flex-1 overflow-y-auto p-6">
-          <Outlet />
+          <ErrorBoundary key={location.pathname} fallbackTitle="This page encountered an error">
+            <Outlet />
+          </ErrorBoundary>
         </main>
       </div>
     </div>

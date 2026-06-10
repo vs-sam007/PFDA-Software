@@ -119,7 +119,7 @@ const ReportsPage: React.FC = () => {
           {selectedType === 'student_attendance' && (
             <div>
               <label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Batch</label>
-              <select value={batchId} onChange={(e) => setBatchId(e.target.value)} className="input-field w-40">
+              <select value={batchId} onChange={(e) => setBatchId(e.target.value ? Number(e.target.value) : '')} className="input-field w-40">
                 <option value="">All Batches</option>
                 {batches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
               </select>

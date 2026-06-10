@@ -86,8 +86,8 @@ export function registerStudentHandlers(): void {
     }
 
     const stmt = db.prepare(`
-      INSERT INTO students (student_id, full_name, father_name, mother_name, mobile, alternate_mobile, email, address, dob, gender, branch_id, course_id, batch_id, joining_date, photo, aadhaar, notes)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO students (student_id, full_name, father_name, mother_name, mobile, alternate_mobile, alternate_mobile_relation, attempts, email, address, dob, gender, branch_id, course_id, batch_id, joining_date, photo, aadhaar, notes)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     const info = stmt.run(
@@ -97,6 +97,8 @@ export function registerStudentHandlers(): void {
       data.mother_name || '',
       data.mobile || '',
       data.alternate_mobile || '',
+      data.alternate_mobile_relation || '',
+      data.attempts || 1,
       data.email || '',
       data.address || '',
       data.dob || '',
@@ -123,7 +125,7 @@ export function registerStudentHandlers(): void {
     const fields: string[] = [];
     const values: any[] = [];
 
-    const allowedFields = ['full_name', 'father_name', 'mother_name', 'mobile', 'alternate_mobile', 'email', 'address', 'dob', 'gender', 'branch_id', 'course_id', 'batch_id', 'joining_date', 'photo', 'aadhaar', 'notes', 'status'];
+    const allowedFields = ['full_name', 'father_name', 'mother_name', 'mobile', 'alternate_mobile', 'alternate_mobile_relation', 'attempts', 'email', 'address', 'dob', 'gender', 'branch_id', 'course_id', 'batch_id', 'joining_date', 'photo', 'aadhaar', 'notes', 'status'];
 
     for (const field of allowedFields) {
       if (data[field] !== undefined) {

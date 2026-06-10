@@ -24,6 +24,7 @@ import LoginPage from './components/auth/LoginPage';
 import { useAuthStore } from './stores/useAuthStore';
 import { syncService } from './services/syncService';
 import { realtimeService } from './services/realtimeService';
+import ErrorBoundary from './components/layout/ErrorBoundary';
 
 const App: React.FC = () => {
   const { isAuthenticated, user } = useAuthStore();
@@ -59,6 +60,7 @@ const App: React.FC = () => {
   }
 
   return (
+    <ErrorBoundary fallbackTitle="Application Error">
     <HashRouter>
       <Routes>
         <Route path="/" element={<AppLayout />}>
@@ -102,6 +104,7 @@ const App: React.FC = () => {
         </Route>
       </Routes>
     </HashRouter>
+    </ErrorBoundary>
   );
 };
 

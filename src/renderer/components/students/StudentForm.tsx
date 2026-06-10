@@ -18,7 +18,7 @@ const StudentForm: React.FC = () => {
   const [nextId, setNextId] = useState('');
 
   const [form, setForm] = useState<StudentFormData>({
-    full_name: '', father_name: '', mother_name: '', mobile: '', alternate_mobile: '',
+    full_name: '', father_name: '', mother_name: '', mobile: '', alternate_mobile: '', alternate_mobile_relation: 'Other', attempts: 1,
     email: '', address: '', dob: '', gender: 'other', branch_id: user?.role === 'owner' ? '' : (user?.branch_id || ''),
     course_id: 0, batch_id: 0,
     joining_date: new Date().toISOString().split('T')[0], photo: null, aadhaar: '', notes: '',
@@ -43,7 +43,7 @@ const StudentForm: React.FC = () => {
         if (student) {
           setForm({
             full_name: student.full_name, father_name: student.father_name, mother_name: student.mother_name,
-            mobile: student.mobile, alternate_mobile: student.alternate_mobile, email: student.email,
+            mobile: student.mobile, alternate_mobile: student.alternate_mobile, alternate_mobile_relation: student.alternate_mobile_relation || 'Other', attempts: student.attempts || 1, email: student.email,
             address: student.address, dob: student.dob, gender: student.gender || 'other', branch_id: student.branch_id || (user?.role === 'owner' ? '' : user?.branch_id) || '',
             course_id: student.course_id || 0, batch_id: student.batch_id || 0,
             joining_date: student.joining_date, photo: student.photo, aadhaar: student.aadhaar, notes: student.notes,
@@ -176,20 +176,47 @@ const StudentForm: React.FC = () => {
           <h2 className="text-sm font-semibold mb-4" style={{ color: 'var(--color-text-primary)' }}>Contact Details</h2>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Mobile Number</label>
+              <label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Student Mobile Number</label>
               <input type="tel" value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} className="input-field" placeholder="Enter mobile number" />
             </div>
-            <div>
-              <label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Alternate Mobile</label>
-              <input type="tel" value={form.alternate_mobile} onChange={(e) => setForm({ ...form, alternate_mobile: e.target.value })} className="input-field" placeholder="Enter alternate number" />
-            </div>
-            <div>
-              <label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Email</label>
-              <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="input-field" placeholder="Enter email" />
+            <div className="flex gap-2">
+              <div className="flex-1">
+                <label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Alternate Mobile</label>
+                <input type="tel" value={form.alternate_mobile} onChange={(e) => setForm({ ...form, alternate_mobile: e.target.value })} className="input-field" placeholder="Enter alternate number" />
+              </div>
+              <div className="w-1/3">
+                <label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Relation</label>
+                <select value={form.alternate_mobile_relation} onChange={(e) => setForm({ ...form, alternate_mobile_relation: e.target.value })} className="input-field">
+                  <option value="Father">Father</option>
+                  <option value="Mother">Mother</option>
+                  <option value="Brother">Brother</option>
+                  <option value="Sister">Sister</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
             </div>
             <div>
               <label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Aadhaar Number</label>
-              <input type="text" value={form.aadhaar} onChange={(e) => setForm({ ...form, aadhaar: e.target.value })} className="input-field" placeholder="Optional" />
+              <div className="flex gap-2 items-center">
+                <input type="text" maxLength={4} value={form.aadhaar.substring(0, 4)} onChange={(e) => {
+                  const val = e.target.value.replace(/\D/g, '');
+                  setForm({ ...form, aadhaar: val + form.aadhaar.substring(4) });
+                  if (val.length === 4) document.getElementById('aadhaar-2')?.focus();
+                }} className="input-field text-center font-mono" placeholder="XXXX" id="aadhaar-1" />
+                <span style={{ color: 'var(--color-text-secondary)' }}>-</span>
+                <input type="text" maxLength={4} value={form.aadhaar.substring(4, 8)} onChange={(e) => {
+                  const val = e.target.value.replace(/\D/g, '');
+                  setForm({ ...form, aadhaar: form.aadhaar.substring(0, 4) + val + form.aadhaar.substring(8) });
+                  if (val.length === 4) document.getElementById('aadhaar-3')?.focus();
+                  if (val.length === 0) document.getElementById('aadhaar-1')?.focus();
+                }} className="input-field text-center font-mono" placeholder="XXXX" id="aadhaar-2" />
+                <span style={{ color: 'var(--color-text-secondary)' }}>-</span>
+                <input type="text" maxLength={4} value={form.aadhaar.substring(8, 12)} onChange={(e) => {
+                  const val = e.target.value.replace(/\D/g, '');
+                  setForm({ ...form, aadhaar: form.aadhaar.substring(0, 8) + val });
+                  if (val.length === 0) document.getElementById('aadhaar-2')?.focus();
+                }} className="input-field text-center font-mono" placeholder="XXXX" id="aadhaar-3" />
+              </div>
             </div>
             <div className="col-span-2">
               <label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Address</label>
@@ -219,6 +246,10 @@ const StudentForm: React.FC = () => {
             <div>
               <label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Joining Date</label>
               <input type="date" value={form.joining_date} onChange={(e) => setForm({ ...form, joining_date: e.target.value })} className="input-field" />
+            </div>
+            <div>
+              <label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Number of Attempts</label>
+              <input type="number" min={1} value={form.attempts} onChange={(e) => setForm({ ...form, attempts: parseInt(e.target.value) || 1 })} className="input-field" />
             </div>
           </div>
         </div>

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Plus, Search, Filter, Eye, Edit2, Trash2, X, Users as UsersIcon, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { authService } from '../../services/authService';
+import { formatDate } from '../../utils/formatDate';
 import type { Student, Course, Batch, Branch } from '../../types';
 
 const StudentListPage: React.FC = () => {
@@ -222,7 +223,7 @@ const StudentListPage: React.FC = () => {
                         );
                       })()}
                     </td>
-                    <td className="px-4 py-3 text-sm" style={{ color: 'var(--color-text-secondary)' }}>{student.joining_date}</td>
+                    <td className="px-4 py-3 text-sm" style={{ color: 'var(--color-text-secondary)' }}>{formatDate(student.joining_date)}</td>
                     <td className="px-4 py-3">{getStatusBadge(student.status)}</td>
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-end gap-1">

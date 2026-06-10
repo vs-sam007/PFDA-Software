@@ -1,14 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Save, IndianRupee, Plus } from 'lucide-react';
-import type { Student } from '../../types';
+import type { Student, FeeStatus } from '../../types';
 
 const FeeAddPage: React.FC = () => {
   const navigate = useNavigate();
   const [students, setStudents] = useState<Student[]>([]);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
-    student_id: 0, amount: 0, due_date: '', status: 'pending', remarks: '',
+    student_id: 0, amount: 0, due_date: '', status: 'pending' as FeeStatus, remarks: '',
   });
 
   useEffect(() => {

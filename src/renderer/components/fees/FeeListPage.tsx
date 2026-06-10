@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { IndianRupee, Plus, AlertTriangle, Clock, Eye, FileText, History } from 'lucide-react';
+import { IndianRupee, Plus, AlertTriangle, Clock, Eye, FileText, History, Printer, Download, Search } from 'lucide-react';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { authService } from '../../services/authService';
+import { formatDate } from '../../utils/formatDate';
 import type { FeeRecord, FeeTransaction } from '../../types';
 
 const FeeListPage: React.FC = () => {
@@ -11,6 +12,7 @@ const FeeListPage: React.FC = () => {
   const [defaulters, setDefaulters] = useState<any[]>([]);
   const [history, setHistory] = useState<FeeTransaction[]>([]);
   const [tab, setTab] = useState<'all' | 'pending' | 'defaulters' | 'history'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
@@ -20,8 +22,8 @@ const FeeListPage: React.FC = () => {
       try {
         const branchIds = authService.getBranchPermissions(user).view;
         const [allFees, defaultersList, historyList] = await Promise.all([
-          window.api.fees.getAll(),
-          window.api.fees.getDefaulters(),
+          window.api.fees.getAll({ branchIds }),
+          window.api.fees.getDefaulters({ branchIds }),
           window.api.fees.getHistory(branchIds)
         ]);
         setFees(allFees);
@@ -45,7 +47,52 @@ const FeeListPage: React.FC = () => {
     }
   };
 
-  const displayFees = tab === 'defaulters' ? defaulters : tab === 'pending' ? fees.filter(f => f.status === 'pending' || f.status === 'partial') : fees;
+  const displayFees = React.useMemo(() => {
+    let list = [];
+    if (tab === 'defaulters') list = defaulters;
+    else if (tab === 'pending') list = fees.filter(f => f.status === 'pending' || f.status === 'partial');
+    else if (tab === 'history') list = history;
+    else list = fees;
+
+    if (searchQuery) {
+      const lowerQ = searchQuery.toLowerCase();
+      list = list.filter((f: any) => 
+        (f.student_name || '').toLowerCase().includes(lowerQ) ||
+        (f.student_code || '').toLowerCase().includes(lowerQ)
+      );
+    }
+    return list;
+  }, [fees, defaulters, history, tab, searchQuery]);
+
+  const handleDownloadFeeReceipt = async (e: React.MouseEvent, feeRecordId: number) => {
+    e.stopPropagation();
+    try {
+      const receiptRef = await window.api.fees.getLatestReceiptForFee(feeRecordId);
+      if (receiptRef?.id) {
+        navigate('/fees/print', { state: { receiptId: receiptRef.id } });
+      } else {
+        alert("No receipt found. Please ensure payment was collected.");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Error fetching receipt.");
+    }
+  };
+
+  const handleDownloadHistoryReceipt = async (e: React.MouseEvent, receiptNo: string) => {
+    e.stopPropagation();
+    try {
+      const receiptRef = await window.api.fees.getReceiptByNo(receiptNo);
+      if (receiptRef?.id) {
+        navigate('/fees/print', { state: { receiptId: receiptRef.id } });
+      } else {
+        alert("No receipt found.");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Error fetching receipt.");
+    }
+  };
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -55,7 +102,6 @@ const FeeListPage: React.FC = () => {
           <p className="text-sm mt-1" style={{ color: 'var(--color-text-secondary)' }}>{fees.length} fee records</p>
         </div>
         <div className="flex gap-2">
-          <button onClick={() => navigate('/fees/add')} className="btn-secondary flex items-center gap-2"><Plus size={16} />Create Fee</button>
           <button onClick={() => navigate('/fees/collect')} className="btn-primary flex items-center gap-2"><IndianRupee size={16} />Collect Fee</button>
         </div>
       </div>
@@ -84,14 +130,26 @@ const FeeListPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Tabs */}
-      <div className="flex gap-1 p-1 rounded-lg w-fit" style={{ background: 'var(--color-surface-elevated)' }}>
-        {(['all', 'pending', 'defaulters', 'history'] as const).map(t => (
-          <button key={t} onClick={() => setTab(t)} className={`px-4 py-2 rounded-md text-sm font-medium transition-all ${tab === t ? 'bg-primary text-white shadow-sm' : ''}`}
-            style={tab !== t ? { color: 'var(--color-text-secondary)' } : {}}>
-            {t.charAt(0).toUpperCase() + t.slice(1)}
-          </button>
-        ))}
+      {/* Tabs & Search */}
+      <div className="flex justify-between items-center">
+        <div className="flex gap-1 p-1 rounded-lg w-fit" style={{ background: 'var(--color-surface-elevated)' }}>
+          {(['all', 'pending', 'defaulters', 'history'] as const).map(t => (
+            <button key={t} onClick={() => setTab(t)} className={`px-4 py-2 rounded-md text-sm font-medium transition-all ${tab === t ? 'bg-primary text-white shadow-sm' : ''}`}
+              style={tab !== t ? { color: 'var(--color-text-secondary)' } : {}}>
+              {t.charAt(0).toUpperCase() + t.slice(1)}
+            </button>
+          ))}
+        </div>
+        <div className="relative">
+          <input 
+            type="text" 
+            placeholder="Search by student name or ID..." 
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="input-field pl-10 w-64"
+          />
+          <Search className="absolute left-3 top-2.5 text-gray-400" size={16} />
+        </div>
       </div>
 
       {/* Table */}
@@ -115,18 +173,26 @@ const FeeListPage: React.FC = () => {
                   <th className="text-left text-xs font-semibold px-4 py-3" style={{ color: 'var(--color-text-secondary)' }}>Mode</th>
                   <th className="text-left text-xs font-semibold px-4 py-3" style={{ color: 'var(--color-text-secondary)' }}>Branch</th>
                   <th className="text-left text-xs font-semibold px-4 py-3" style={{ color: 'var(--color-text-secondary)' }}>Sync</th>
+                  <th className="text-right text-xs font-semibold px-4 py-3" style={{ color: 'var(--color-text-secondary)' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {history.map((tx: FeeTransaction) => (
                   <tr key={tx.id} className="table-row">
-                    <td className="px-4 py-3 text-sm" style={{ color: 'var(--color-text-secondary)' }}>{tx.payment_date}</td>
+                    <td className="px-4 py-3 text-sm" style={{ color: 'var(--color-text-secondary)' }}>{formatDate(tx.payment_date)}</td>
                     <td className="px-4 py-3 text-sm font-mono" style={{ color: 'var(--color-text-primary)' }}>{tx.receipt_no}</td>
                     <td className="px-4 py-3 text-sm font-medium" style={{ color: 'var(--color-text-primary)' }}>{tx.student_name}</td>
-                    <td className="px-4 py-3 text-sm font-semibold" style={{ color: 'var(--color-success)' }}>₹{tx.amount.toLocaleString('en-IN')}</td>
-                    <td className="px-4 py-3 text-sm capitalize" style={{ color: 'var(--color-text-secondary)' }}>{tx.payment_mode.replace('_', ' ')}</td>
+                    <td className="px-4 py-3 text-sm font-semibold" style={{ color: 'var(--color-success)' }}>₹{(tx.amount || 0).toLocaleString('en-IN')}</td>
+                    <td className="px-4 py-3 text-sm capitalize" style={{ color: 'var(--color-text-secondary)' }}>{(tx.payment_mode || '').replace('_', ' ') || '—'}</td>
                     <td className="px-4 py-3 text-sm" style={{ color: 'var(--color-text-secondary)' }}>{tx.branch_id}</td>
                     <td className="px-4 py-3">{getStatusBadge(tx.sync_status)}</td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        <button onClick={(e) => handleDownloadHistoryReceipt(e, tx.receipt_no)} className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-surface-hover transition-colors" title="Download Receipt">
+                          <Download size={16} style={{ color: 'var(--color-text-secondary)' }} />
+                        </button>
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -148,6 +214,7 @@ const FeeListPage: React.FC = () => {
                 <th className="text-left text-xs font-semibold px-4 py-3" style={{ color: 'var(--color-text-secondary)' }}>Mode</th>
                 <th className="text-left text-xs font-semibold px-4 py-3" style={{ color: 'var(--color-text-secondary)' }}>Status</th>
                 {tab === 'defaulters' && <th className="text-left text-xs font-semibold px-4 py-3" style={{ color: 'var(--color-text-secondary)' }}>Overdue</th>}
+                <th className="text-right text-xs font-semibold px-4 py-3" style={{ color: 'var(--color-text-secondary)' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -159,10 +226,17 @@ const FeeListPage: React.FC = () => {
                   </td>
                   <td className="px-4 py-3 text-sm font-semibold" style={{ color: 'var(--color-text-primary)' }}>₹{fee.amount?.toLocaleString('en-IN')}</td>
                   <td className="px-4 py-3 text-sm" style={{ color: 'var(--color-success)' }}>₹{fee.paid_amount?.toLocaleString('en-IN')}</td>
-                  <td className="px-4 py-3 text-sm" style={{ color: 'var(--color-text-secondary)' }}>{fee.due_date}</td>
+                  <td className="px-4 py-3 text-sm" style={{ color: 'var(--color-text-secondary)' }}>{formatDate(fee.due_date)}</td>
                   <td className="px-4 py-3 text-sm capitalize" style={{ color: 'var(--color-text-secondary)' }}>{fee.payment_mode?.replace('_', ' ') || '—'}</td>
                   <td className="px-4 py-3">{getStatusBadge(fee.status)}</td>
                   {tab === 'defaulters' && <td className="px-4 py-3"><span className="badge badge-danger">{fee.days_overdue} days</span></td>}
+                  <td className="px-4 py-3 text-right">
+                    {(fee.status === 'paid' || fee.paid_amount > 0) && (
+                      <button onClick={(e) => handleDownloadFeeReceipt(e, fee.id)} className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-surface-hover transition-colors ml-auto" title="Download Receipt">
+                        <Download size={16} style={{ color: 'var(--color-text-secondary)' }} />
+                      </button>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>

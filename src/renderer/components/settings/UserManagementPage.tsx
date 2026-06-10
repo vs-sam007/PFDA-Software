@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { Plus, Trash2, UserCog, Shield, AlertTriangle } from 'lucide-react';
 import { useAuthStore } from '../../stores/useAuthStore';
+import type { UserRole } from '../../types';
 
 const UserManagementPage: React.FC = () => {
   const { user } = useAuthStore();
   const [users, setUsers] = useState<any[]>([]);
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ username: '', password: '', role: 'admin', name: '' });
+  const [form, setForm] = useState({ username: '', password: '', role: 'admin' as UserRole, name: '' });
 
   const loadData = async () => { setUsers(await window.api.users.getAll()); };
   useEffect(() => { loadData(); }, []);
@@ -71,7 +72,7 @@ const UserManagementPage: React.FC = () => {
               <div><label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Name *</label><input type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="input-field" /></div>
               <div><label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Username *</label><input type="text" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} className="input-field" /></div>
               <div><label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Password *</label><input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="input-field" /></div>
-              <div><label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Role</label><select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} className="input-field"><option value="admin">Admin</option><option value="teacher">Teacher</option></select></div>
+              <div><label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Role</label><select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as UserRole })} className="input-field"><option value="admin">Admin</option><option value="teacher">Teacher</option></select></div>
             </div>
             <div className="flex justify-end gap-3 mt-6">
               <button onClick={() => setShowForm(false)} className="btn-secondary">Cancel</button>

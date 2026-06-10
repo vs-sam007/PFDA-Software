@@ -48,7 +48,6 @@ const AcademySettingsPage: React.FC = () => {
 
         <div className="grid grid-cols-2 gap-4">
           <div><label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Mobile</label><input type="tel" value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} className="input-field" /></div>
-          <div><label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Email</label><input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="input-field" /></div>
           <div><label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Website</label><input type="text" value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} className="input-field" /></div>
         </div>
 
