@@ -50,7 +50,7 @@ export interface Student {
   mobile: string;
   alternate_mobile: string;
   alternate_mobile_relation: string;
-  attempts: number;
+  attempts: number | 'TILL';
   email: string;
   address: string;
   dob: string;
@@ -78,7 +78,7 @@ export interface StudentFormData {
   mobile: string;
   alternate_mobile: string;
   alternate_mobile_relation: string;
-  attempts: number;
+  attempts: number | 'TILL';
   email: string;
   address: string;
   dob: string;

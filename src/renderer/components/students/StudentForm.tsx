@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Save, Camera } from 'lucide-react';
 import { useAuthStore } from '../../stores/useAuthStore';
 import type { Course, Batch, StudentFormData, Branch } from '../../types';
+import { calculateAge } from '../../utils/formatDate';
 
 const StudentForm: React.FC = () => {
   const { id } = useParams();
@@ -147,7 +148,14 @@ const StudentForm: React.FC = () => {
                 <input type="text" value={form.mother_name} onChange={(e) => setForm({ ...form, mother_name: e.target.value })} className="input-field" placeholder="Enter mother's name" />
               </div>
               <div>
-                <label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Date of Birth</label>
+                <div className="flex justify-between items-end mb-1.5">
+                  <label className="text-xs font-medium block" style={{ color: 'var(--color-text-secondary)' }}>Date of Birth</label>
+                  {form.dob && (
+                    <span className="text-xs font-semibold" style={{ color: 'var(--color-primary)' }}>
+                      Age: {calculateAge(form.dob)}
+                    </span>
+                  )}
+                </div>
                 <input type="date" value={form.dob} onChange={(e) => setForm({ ...form, dob: e.target.value })} className="input-field" />
               </div>
               <div>
@@ -249,7 +257,23 @@ const StudentForm: React.FC = () => {
             </div>
             <div>
               <label className="text-xs font-medium mb-1.5 block" style={{ color: 'var(--color-text-secondary)' }}>Number of Attempts</label>
-              <input type="number" min={1} value={form.attempts} onChange={(e) => setForm({ ...form, attempts: parseInt(e.target.value) || 1 })} className="input-field" />
+              <div className="flex gap-2">
+                <input 
+                  type={form.attempts === 'TILL' ? 'text' : 'number'} 
+                  min={1} 
+                  value={form.attempts} 
+                  disabled={form.attempts === 'TILL'}
+                  onChange={(e) => setForm({ ...form, attempts: parseInt(e.target.value) || 1 })} 
+                  className="input-field flex-1" 
+                />
+                <button 
+                  type="button" 
+                  className="btn-secondary whitespace-nowrap px-3"
+                  onClick={() => setForm({ ...form, attempts: form.attempts === 'TILL' ? 1 : 'TILL' })}
+                >
+                  {form.attempts === 'TILL' ? 'Enter Number' : 'Set TILL'}
+                </button>
+              </div>
             </div>
           </div>
         </div>

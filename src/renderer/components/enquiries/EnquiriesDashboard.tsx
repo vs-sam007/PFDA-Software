@@ -5,6 +5,7 @@ import { useAuthStore } from '../../stores/useAuthStore';
 import { authService } from '../../services/authService';
 import type { Enquiry } from '../../types';
 import EnquiryFormModal from './EnquiryFormModal';
+import { formatDate } from '../../utils/formatDate';
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#64748b'];
 
@@ -60,7 +61,7 @@ const EnquiriesDashboard: React.FC = () => {
           <div key={e.id} onClick={() => setEditingEnquiry(e)} className="p-3 rounded-lg border cursor-pointer hover:border-primary/50 transition-colors" style={{ borderColor: 'var(--color-border)', background: 'var(--color-surface)' }}>
             <div className="flex justify-between items-start mb-1">
               <span className="text-sm font-semibold truncate" style={{ color: 'var(--color-text-primary)' }}>{e.full_name}</span>
-              <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${colorClass} ${bgClass}`}>{new Date(e.follow_up_date!).toLocaleDateString()}</span>
+              <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${colorClass} ${bgClass}`}>{formatDate(e.follow_up_date)}</span>
             </div>
             <div className="flex items-center gap-2 text-xs" style={{ color: 'var(--color-text-secondary)' }}>
               <Phone size={12} /> {e.mobile}

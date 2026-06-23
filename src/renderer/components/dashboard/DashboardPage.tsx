@@ -8,6 +8,7 @@ import {
   PieChart, Pie, Cell
 } from 'recharts';
 import type { DashboardStats, BranchRevenue } from '../../types';
+import { formatDate } from '../../utils/formatDate';
 
 const CHART_COLORS = ['#6366F1', '#8B5CF6', '#EC4899', '#F59E0B', '#10B981', '#3B82F6'];
 
@@ -169,7 +170,7 @@ const DashboardPage: React.FC = () => {
         </div>
         <div className="flex items-center gap-2">
           <span className="text-xs font-medium px-3 py-1.5 rounded-lg" style={{ background: 'var(--color-surface-elevated)', color: 'var(--color-text-secondary)' }}>
-            {new Date().toLocaleDateString('en-IN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+            {formatDate(new Date().toISOString())}
           </span>
         </div>
       </div>
@@ -268,7 +269,7 @@ const DashboardPage: React.FC = () => {
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium truncate" style={{ color: 'var(--color-text-primary)' }}>{activity.title}</p>
                     <p className="text-[10px]" style={{ color: 'var(--color-text-secondary)' }}>
-                      {getActivityLabel(activity.type)} • {new Date(activity.created_at).toLocaleDateString()}
+                      {getActivityLabel(activity.type)} • {formatDate(activity.created_at)}
                     </p>
                   </div>
                 </div>

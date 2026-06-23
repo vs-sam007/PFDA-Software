@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Mail, Phone, MapPin, Calendar, BookOpen, Hash, User, Building2, IndianRupee, Clock, CheckCircle } from 'lucide-react';
 import type { StudentProfileData } from '../../types';
+import { formatDate, calculateAge } from '../../utils/formatDate';
 
 const StudentProfile: React.FC = () => {
   const { id } = useParams();
@@ -73,7 +74,7 @@ const StudentProfile: React.FC = () => {
               { icon: <User size={16} />, label: "Gender", value: student.gender ? student.gender.charAt(0).toUpperCase() + student.gender.slice(1) : 'Other' },
               { icon: <Hash size={16} />, label: "Father's Name", value: student.father_name },
               { icon: <Hash size={16} />, label: "Mother's Name", value: student.mother_name },
-              { icon: <Calendar size={16} />, label: 'Date of Birth', value: student.dob },
+              { icon: <Calendar size={16} />, label: 'Date of Birth', value: student.dob ? `${formatDate(student.dob)} (${calculateAge(student.dob)})` : '—' },
               { icon: <Hash size={16} />, label: 'Aadhaar', value: student.aadhaar ? student.aadhaar.replace(/(.{4})/g, '$1-').slice(0, -1) : '' },
               { icon: <BookOpen size={16} />, label: 'Number of Attempts', value: student.attempts?.toString() || '1' },
             ].map((item, i) => (

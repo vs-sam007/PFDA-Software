@@ -14,3 +14,18 @@ export function formatDate(dateString: string | null | undefined): string {
     return dateString;
   }
 }
+export function calculateAge(dob: string | null | undefined): string | null {
+  if (!dob) return null;
+  const birthDate = new Date(dob);
+  if (isNaN(birthDate.getTime())) return null;
+  
+  const today = new Date();
+  let age = today.getFullYear() - birthDate.getFullYear();
+  const m = today.getMonth() - birthDate.getMonth();
+  
+  if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+    age--;
+  }
+  
+  return `${age} Years`;
+}

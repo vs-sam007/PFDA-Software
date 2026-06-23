@@ -5,6 +5,7 @@ import { useAuthStore } from '../../stores/useAuthStore';
 import { authService } from '../../services/authService';
 import EnquiryFormModal from './EnquiryFormModal';
 import type { Enquiry, EnquiryStatus } from '../../types';
+import { formatDate } from '../../utils/formatDate';
 
 const STATUS_COLUMNS: EnquiryStatus[] = [
   'New', 'Contacted', 'Follow Up', 'Demo Scheduled', 'Demo Attended', 'Interested', 'Admission Done'
@@ -187,7 +188,7 @@ const EnquiriesKanbanPage: React.FC = () => {
                         {enq.follow_up_date && (
                           <div className={`flex items-center gap-1.5 text-[10px] font-medium px-2 py-1 rounded w-fit ${getUrgencyColor(enq.follow_up_date)}`}>
                             <Calendar size={12} />
-                            {new Date(enq.follow_up_date).toLocaleDateString()}
+                            {formatDate(enq.follow_up_date)}
                           </div>
                         )}
                       </div>
