@@ -79,7 +79,9 @@ export class AuthService {
 
   logout(): void {
     this.currentUser = null;
-    supabase.auth.signOut().catch(() => {});
+    supabase.auth.signOut().catch((err) => {
+      console.warn('[AuthService] Sign-out warning:', err);
+    });
     this.notifyListeners();
   }
 

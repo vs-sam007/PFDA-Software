@@ -90,3 +90,15 @@ typings/
 
 # Electron-Forge
 out/
+
+# Local databases and backups
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+backups/
+
+# Local environment overrides
+.env.local
+.env.*.local

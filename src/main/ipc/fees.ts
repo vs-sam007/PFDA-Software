@@ -97,7 +97,7 @@ export function registerFeeHandlers(): void {
         // Generate future installments
         const remainingToSplit = remainingBalance - amount;
         const instAmount = remainingToSplit / installments;
-        let currentDate = new Date(next_installment_date || due_date);
+        const currentDate = new Date(next_installment_date || due_date);
         
         for (let i = 0; i < installments; i++) {
           db.prepare(`
@@ -130,7 +130,7 @@ export function registerFeeHandlers(): void {
       if (installments > 0 && total_fee > amount) {
         const remainingToSplit = total_fee - amount;
         const instAmount = remainingToSplit / installments;
-        let currentDate = new Date(next_installment_date || due_date);
+        const currentDate = new Date(next_installment_date || due_date);
         
         for (let i = 0; i < installments; i++) {
           db.prepare(`

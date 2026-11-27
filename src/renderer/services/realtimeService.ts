@@ -21,7 +21,7 @@ type RealtimeCallback = (event: RealtimeEvent) => void;
 class RealtimeService {
   private channel: RealtimeChannel | null = null;
   private listeners: Set<RealtimeCallback> = new Set();
-  private isSubscribed: boolean = false;
+  private isSubscribed = false;
 
   /**
    * Start listening to realtime updates based on the current user's permissions.

@@ -2,7 +2,7 @@
   "name": "pfda-software",
   "productName": "PFDA-Software",
   "version": "1.0.0",
-  "description": "My Electron application description",
+  "description": "Offline-first desktop academy management system built with Electron, React, TypeScript, SQLite, and Supabase.",
   "main": ".vite/build/main.js",
   "private": true,
   "scripts": {
@@ -10,9 +10,22 @@
     "package": "electron-forge package",
     "make": "electron-forge make",
     "publish": "electron-forge publish",
-    "lint": "eslint --ext .ts,.tsx ."
+    "lint": "eslint --ext .ts,.tsx .",
+    "typecheck": "tsc --noEmit"
   },
-  "keywords": [],
+  "keywords": [
+    "electron",
+    "react",
+    "typescript",
+    "sqlite",
+    "supabase",
+    "academy-management",
+    "desktop-app"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/vs-sam007/PFDA-Software.git"
+  },
   "author": "samsr",
   "license": "MIT",
   "devDependencies": {

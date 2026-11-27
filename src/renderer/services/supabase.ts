@@ -4,9 +4,8 @@
 // ============================================================
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
-const metaEnv = (import.meta as any).env;
-const supabaseUrl = metaEnv.VITE_SUPABASE_URL as string;
-const supabaseAnonKey = metaEnv.VITE_SUPABASE_PUBLISHABLE_KEY as string;
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string;
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string;
 
 if (!supabaseUrl || !supabaseAnonKey) {
   console.error(
